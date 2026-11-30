@@ -13027,5 +13027,13 @@
       "v": "v"
     },
     " more in Linked items"
-  ]
+  ],
+  "96cf6d6ffec68190": "Adding machines automatically is unavailable on this client.",
+  "2da72a2c58e5645c": "When a new machine joins your T3 Connect account, add it to this device.",
+  "e72c3226280c7333": "Add new T3 Connect machines automatically",
+  "b3411eb5bf19ea73": "auto add new machines computers devices environments t3 connect sync",
+  "a485d3beda6d38a5": "Added {machine} automatically",
+  "fbe0d35715790ece": "It joined your T3 Connect account, so this device added it. Remove it if you don't recognize it.",
+  "a35d12d795922fa2": "Remove",
+  "18fb5e4976c32b56": "Could not save T3 Connect auto-add preferences: {cause}"
 }

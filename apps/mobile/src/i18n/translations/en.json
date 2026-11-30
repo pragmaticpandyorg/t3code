@@ -5708,5 +5708,8 @@
   "99451a5d2d40440f": "Withdrawn by {by}.",
   "3ee30a50b70fffab": "Withdrawn by {by}: {reason}",
   "201490988858b511": "withdrawn by {by}",
-  "46d614fa7b4bf1e5": "Workflow runs"
+  "46d614fa7b4bf1e5": "Workflow runs",
+  "96cf6d6ffec68190": "Adding machines automatically is unavailable on this client.",
+  "2da72a2c58e5645c": "When a new machine joins your T3 Connect account, add it to this device.",
+  "e72c3226280c7333": "Add new T3 Connect machines automatically"
 }

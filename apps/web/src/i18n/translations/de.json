@@ -13018,5 +13018,13 @@
       "v": "v"
     },
     " weitere unter Verknüpfte Elemente"
-  ]
+  ],
+  "96cf6d6ffec68190": "Rechner automatisch hinzuzufügen ist auf diesem Client nicht verfügbar.",
+  "2da72a2c58e5645c": "Wenn ein neuer Rechner deinem T3-Connect-Konto beitritt, wird er diesem Gerät hinzugefügt.",
+  "e72c3226280c7333": "Neue T3-Connect-Rechner automatisch hinzufügen",
+  "b3411eb5bf19ea73": "automatisch hinzufügen neue rechner computer geräte umgebungen synchronisieren t3 connect auto add sync",
+  "a485d3beda6d38a5": "{machine} automatisch hinzugefügt",
+  "fbe0d35715790ece": "Der Rechner ist deinem T3-Connect-Konto beigetreten, daher hat dieses Gerät ihn hinzugefügt. Entferne ihn, wenn du ihn nicht kennst.",
+  "a35d12d795922fa2": "Entfernen",
+  "18fb5e4976c32b56": "T3-Connect-Einstellungen für automatisches Hinzufügen konnten nicht gespeichert werden: {cause}"
 }

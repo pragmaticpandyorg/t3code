@@ -45,6 +45,10 @@ const harness = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("../../state/relay", () => ({
+  checkForNewRelayMachines: () => {},
+}));
+
 vi.mock("react-native", () => ({
   Platform: { OS: "ios" },
   View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,

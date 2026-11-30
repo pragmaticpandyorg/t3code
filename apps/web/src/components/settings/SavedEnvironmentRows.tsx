@@ -63,6 +63,7 @@ import { type EnvironmentPresentation, useRelayEnvironmentDiscovery } from "~/st
 import { APP_VERSION } from "~/branding";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { relayEnvironmentDiscovery } from "~/state/relay";
 import { useUpdateEnvironmentSettings } from "~/hooks/useSettings";
 import { serverEnvironment } from "~/state/server";
 import {
@@ -913,6 +914,27 @@ function EmptyRemoteEnvironments({ cloudEnabled = true }: { readonly cloudEnable
         </EmptyDescription>
       </EmptyHeader>
     </Empty>
+  );
+}
+
+export function RelayAutoAddRow() {
+  const gt = useGT();
+  const searchableSetting = useSearchableSetting();
+  const enabled = useAtomValue(relayEnvironmentDiscovery.autoAddEnabledAtom);
+  const setEnabled = useAtomCommand(relayEnvironmentDiscovery.setAutoAddEnabled);
+  if (!hasCloudPublicConfig()) return null;
+  return (
+    <SettingsRow
+      {...searchableSetting("t3-connect-auto-add")}
+      description={gt("When a new machine joins your T3 Connect account, add it to this device.")}
+      control={
+        <Switch
+          checked={enabled}
+          onCheckedChange={(checked) => void setEnabled(checked)}
+          aria-label={gt("Add new T3 Connect machines automatically")}
+        />
+      }
+    />
   );
 }
 

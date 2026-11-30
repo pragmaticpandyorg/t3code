@@ -146,6 +146,10 @@ const testServerConfigs = () =>
     ["environment-ssh", { settings: testState.targetSettings }],
   ]);
 
+vi.mock("../state/relay", () => ({
+  checkForNewRelayMachines: () => {},
+}));
+
 vi.mock("../rpc/atomRegistry", () => ({
   appAtomRegistry: {
     get: (atom: unknown) =>

@@ -44,6 +44,7 @@ import {
   PullRequestRoutingPermissions,
   pullRequestRoutingConnectionKey,
 } from "./pullRequestRoutingPermissions.ts";
+import { RelayAutoAdd } from "./relayAutoAdd.ts";
 import {
   RELAY_ROUTE_ID,
   connectionRouteId,
@@ -51,6 +52,7 @@ import {
   credentialConnectionId,
   entryWithRoutes,
   findRouteToSameAddress,
+  hasRelayRoute,
   hasSavedBearerRoute,
   mergeLearnedRoutes,
   routesAfterRemoving,
@@ -222,6 +224,7 @@ export const make = Effect.gen(function* () {
   const driver = yield* ConnectionDriver.ConnectionDriver;
   const wakeups = yield* ConnectionWakeups.ConnectionWakeups;
   const ssh = yield* ClientCapabilities.SshEnvironmentGateway;
+  const relayAutoAdd = yield* RelayAutoAdd;
   const persistedTargets = yield* storage.list;
   const disabledEnvironmentIds = new Set(yield* storage.listDisabled);
   const loadRoute = Effect.fn("EnvironmentRegistry.loadRoute")(function* (
@@ -564,6 +567,17 @@ export const make = Effect.gen(function* () {
       });
     }
   });
+
+  // Auto-add must not bring back a machine the user removed.
+  const rememberRelayRemoval = (environmentId: EnvironmentId) =>
+    relayAutoAdd.setIgnored(environmentId, true).pipe(
+      Effect.catch((error) =>
+        Effect.logWarning("Could not save the T3 Connect auto-add exclusion.", {
+          environmentId,
+          error,
+        }),
+      ),
+    );
 
   const register = Effect.fn("EnvironmentRegistry.register")(function* (
     registration: ConnectionRegistration,
@@ -908,7 +922,15 @@ export const make = Effect.gen(function* () {
   });
 
   const remove = Effect.fn("EnvironmentRegistry.remove")(function* (environmentId: EnvironmentId) {
-    return yield* withLeaseLock(environmentId, removeLocked(environmentId));
+    const hadRelayRoute = yield* withLeaseLock(
+      environmentId,
+      Effect.gen(function* () {
+        const entry = (yield* SubscriptionRef.get(entries)).get(environmentId);
+        yield* removeLocked(environmentId);
+        return entry !== undefined && hasRelayRoute(entry);
+      }),
+    );
+    if (hadRelayRoute) yield* rememberRelayRemoval(environmentId);
   });
 
   const disconnectSsh = (environmentId: EnvironmentId, profile: SshConnectionProfile) =>
@@ -989,28 +1011,35 @@ export const make = Effect.gen(function* () {
     );
   });
 
+  const removeRouteUnremembered = Effect.fn("EnvironmentRegistry.removeRouteUnremembered")(
+    function* (environmentId: EnvironmentId, routeId: string) {
+      // One lock for the whole decision: a route registered between "this was
+      // the last route" and the removal must not be deleted with it.
+      yield* withLeaseLock(
+        environmentId,
+        Effect.gen(function* () {
+          const entry = yield* userEntry(environmentId);
+          const routes = connectionRoutes(entry);
+          const route = routes.find((candidate) => connectionRouteId(candidate.target) === routeId);
+          if (route === undefined) return;
+          const remaining = routesAfterRemoving(routes, routeId);
+          if (remaining.length === 0) return yield* removeLocked(environmentId);
+          yield* replaceRoutesLocked(entry, remaining);
+          const profile = Option.getOrNull(route.profile);
+          if (profile !== null && isSshConnectionProfile(profile)) {
+            yield* disconnectSsh(environmentId, profile);
+          }
+        }),
+      );
+    },
+  );
+
   const removeRoute = Effect.fn("EnvironmentRegistry.removeRoute")(function* (
     environmentId: EnvironmentId,
     routeId: string,
   ) {
-    // One lock for the whole decision: a route registered between "this was
-    // the last route" and the removal must not be deleted with it.
-    yield* withLeaseLock(
-      environmentId,
-      Effect.gen(function* () {
-        const entry = yield* userEntry(environmentId);
-        const routes = connectionRoutes(entry);
-        const route = routes.find((candidate) => connectionRouteId(candidate.target) === routeId);
-        if (route === undefined) return;
-        const remaining = routesAfterRemoving(routes, routeId);
-        if (remaining.length === 0) return yield* removeLocked(environmentId);
-        yield* replaceRoutesLocked(entry, remaining);
-        const profile = Option.getOrNull(route.profile);
-        if (profile !== null && isSshConnectionProfile(profile)) {
-          yield* disconnectSsh(environmentId, profile);
-        }
-      }),
-    );
+    yield* removeRouteUnremembered(environmentId, routeId);
+    if (routeId === RELAY_ROUTE_ID) yield* rememberRelayRemoval(environmentId);
   });
 
   const reorderRoutes = Effect.fn("EnvironmentRegistry.reorderRoutes")(function* (
@@ -1047,7 +1076,10 @@ export const make = Effect.gen(function* () {
       yield* Effect.forEach(
         relayEnvironmentIds,
         (environmentId) =>
-          removeRoute(environmentId, RELAY_ROUTE_ID).pipe(
+          // Sign-out is not the user rejecting a machine, so auto-add's record of removals is
+          // left alone. Auto-add handles each machine once, so after signing back in these come
+          // back only by hand, as before auto-add existed.
+          removeRouteUnremembered(environmentId, RELAY_ROUTE_ID).pipe(
             Effect.catchTags({ EnvironmentNotRegisteredError: () => Effect.void }),
           ),
         {

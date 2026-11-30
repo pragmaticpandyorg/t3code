@@ -47,6 +47,7 @@ import {
   resolveNewTaskScratchOption,
 } from "./new-task-project-selection";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
+import { checkForNewRelayMachines } from "../../state/relay";
 
 type NewTaskRouteParams = {
   readonly incomingShareId?: string | string[];
@@ -242,6 +243,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
     pendingScratchRef.current = null;
   }, []);
   useFocusEffect(useCallback(() => cancelPendingScratch, [cancelPendingScratch]));
+  useFocusEffect(useCallback(() => checkForNewRelayMachines(), []));
 
   async function selectProject(project: EnvironmentProject, signal?: AbortSignal): Promise<void> {
     if (incomingShare?.destination && !reservedDestinationProject) {
