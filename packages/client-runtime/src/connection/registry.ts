@@ -1138,7 +1138,9 @@ export const make = Effect.gen(function* () {
       yield* Effect.forEach(
         relayEnvironmentIds,
         (environmentId) =>
-          // Signing out is not removing the machine, so the next sign-in may add it again.
+          // Sign-out is not the user rejecting a machine, so auto-add's record of removals is
+          // left alone. Auto-add handles each machine once, so after signing back in these come
+          // back only by hand, as before auto-add existed.
           removeRouteUnremembered(environmentId, RELAY_ROUTE_ID).pipe(
             Effect.catchTags({ EnvironmentNotRegisteredError: () => Effect.void }),
           ),

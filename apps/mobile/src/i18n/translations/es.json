@@ -5862,9 +5862,5 @@
   "a0e0e2640219f1b0": "Elige un proyecto",
   "96cf6d6ffec68190": "Añadir máquinas automáticamente no está disponible en este cliente.",
   "2da72a2c58e5645c": "Cuando una máquina nueva se une a tu cuenta de T3 Connect, se añade a este dispositivo.",
-  "e72c3226280c7333": "Añadir automáticamente nuevas máquinas de T3 Connect",
-  "a485d3beda6d38a5": "{machine} añadida automáticamente",
-  "fbe0d35715790ece": "Se unió a tu cuenta de T3 Connect, así que este dispositivo la añadió. Quítala si no la reconoces.",
-  "a35d12d795922fa2": "Quitar",
-  "9d758fa8b6c5a23c": "Conservar"
+  "e72c3226280c7333": "Añadir automáticamente nuevas máquinas de T3 Connect"
 }

@@ -1585,6 +1585,80 @@ describe("EnvironmentRegistry", () => {
     }),
   );
 
+  it.effect("a failed auto-add is not recorded, so the next app start tries again", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness([]);
+      const flags = yield* Ref.make<{ enabled: boolean; baselineAccountId: string | null }>({
+        enabled: true,
+        baselineAccountId: "account-a",
+      });
+      const ignored = yield* Ref.make<ReadonlyArray<EnvironmentId>>([]);
+      const autoAdd = yield* makeRelayAutoAdd({
+        read: Effect.all({ flags: Ref.get(flags), ignoredEnvironmentIds: Ref.get(ignored) }).pipe(
+          Effect.map(({ flags, ignoredEnvironmentIds }) => ({ ...flags, ignoredEnvironmentIds })),
+        ),
+        setFlags: (next) => Ref.set(flags, next),
+        setIgnored: (environmentIds, value) =>
+          Ref.update(ignored, (current) => [
+            ...current.filter((id) => !environmentIds.includes(id)),
+            ...(value ? environmentIds : []),
+          ]),
+      });
+      const relayId = RELAY_TARGET.environmentId;
+      const discovery =
+        yield* SubscriptionRef.make<RelayEnvironmentDiscovery.RelayEnvironmentDiscoveryState>({
+          ...RelayEnvironmentDiscovery.EMPTY_RELAY_ENVIRONMENT_DISCOVERY_STATE,
+          listed: true,
+          accountId: "account-a",
+          environments: new Map([[relayId, discoveredEnvironment(relayId)]]),
+        });
+      const tried = yield* Ref.make(false);
+      yield* Effect.gen(function* () {
+        const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+        yield* registry.start;
+        yield* watchRelayAutoAdd().pipe(
+          Effect.provideService(EnvironmentRegistry.EnvironmentRegistry, {
+            ...registry,
+            register: () =>
+              Ref.set(tried, true).pipe(
+                Effect.andThen(
+                  Effect.fail(
+                    new ConnectionBlockedError({ reason: "configuration", detail: "unreachable" }),
+                  ),
+                ),
+              ),
+          }),
+          Effect.provideService(
+            RelayEnvironmentDiscovery.RelayEnvironmentDiscovery,
+            RelayEnvironmentDiscovery.RelayEnvironmentDiscovery.of({
+              state: discovery,
+              refresh: Effect.void,
+              checkRegistrations: Effect.void,
+            }),
+          ),
+          Effect.forkScoped,
+        );
+        // The claim taken before adding is released once the add fails.
+        yield* autoAdd.changes.pipe(
+          Stream.filterEffect((preferences) =>
+            Ref.get(tried).pipe(
+              Effect.map(
+                (attempted) => attempted && preferences.ignoredEnvironmentIds.length === 0,
+              ),
+            ),
+          ),
+          Stream.runHead,
+        );
+        expect(yield* Ref.get(ignored)).toEqual([]);
+        expect((yield* SubscriptionRef.get(registry.entries)).has(relayId)).toBe(false);
+      }).pipe(
+        Effect.provide(harness.layer),
+        Effect.provideService(RelayAutoAdd, autoAdd),
+        Effect.scoped,
+      );
+    }),
+  );
+
   it.effect("keeps the runtime registered when durable removal fails", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness([RELAY_TARGET], [], [], {

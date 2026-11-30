@@ -80,7 +80,7 @@ export const watchRelayAutoAdd = Effect.fn("connection.watchRelayAutoAdd")(funct
   const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
   const discovery = yield* RelayEnvironmentDiscovery.RelayEnvironmentDiscovery;
   const autoAdd = yield* RelayAutoAdd;
-  // A failed add is not retried until the app restarts, so a broken machine cannot loop.
+  // A failed add is released for the next app start but not retried before, so it cannot loop.
   const attempted = new Set<string>();
   let listingRequested = false;
   let baselineRelistedFor: string | null = null;
@@ -170,7 +170,11 @@ export const watchRelayAutoAdd = Effect.fn("connection.watchRelayAutoAdd")(funct
                 }).pipe(Effect.as(false)),
               ),
             );
-          if (registered) yield* autoAdd.reportAdded(environment);
+          if (registered) {
+            yield* autoAdd.reportAdded(environment);
+          } else {
+            yield* autoAdd.setIgnored(environment.environmentId, false);
+          }
         }
       }).pipe(
         Effect.catch((error) =>
