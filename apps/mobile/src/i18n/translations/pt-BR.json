@@ -5861,6 +5861,6 @@
   "ebf7cdb4da8f6c59": "Não há projetos disponíveis nesta máquina.",
   "a0e0e2640219f1b0": "Escolha um projeto",
   "96cf6d6ffec68190": "Adicionar máquinas automaticamente não está disponível neste cliente.",
-  "ff876d61b558cdfe": "Adiciona a este dispositivo as máquinas da sua conta T3 Connect quando elas aparecem. Máquinas que você remover continuam removidas.",
-  "855fa9c38c16b9bc": "Adicionar máquinas do T3 Connect automaticamente"
+  "c1209548c557c4ef": "Quando uma nova máquina entra na sua conta T3 Connect, ela é adicionada a este dispositivo. Máquinas que já estavam na conta e as que você remover ficam para você adicionar.",
+  "e72c3226280c7333": "Adicionar novas máquinas do T3 Connect automaticamente"
 }

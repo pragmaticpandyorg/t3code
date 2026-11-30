@@ -13284,7 +13284,7 @@
   "ebf7cdb4da8f6c59": "Det finns inget tillgängligt projekt på den här maskinen.",
   "38785e57e9d383b9": "Lägg till projekt och flytta",
   "96cf6d6ffec68190": "Att lägga till datorer automatiskt är inte tillgängligt i den här klienten.",
-  "ff876d61b558cdfe": "Lägger till datorer från ditt T3 Connect-konto på den här enheten när de dyker upp. Datorer du tar bort förblir borttagna.",
-  "855fa9c38c16b9bc": "Lägg till T3 Connect-datorer automatiskt",
+  "c1209548c557c4ef": "När en ny dator ansluter till ditt T3 Connect-konto läggs den till på den här enheten. Datorer som redan finns på kontot och de du tar bort lägger du till själv.",
+  "e72c3226280c7333": "Lägg till nya T3 Connect-datorer automatiskt",
   "b3411eb5bf19ea73": "lägg till automatiskt nya datorer maskiner enheter miljöer synka t3 connect auto add sync"
 }

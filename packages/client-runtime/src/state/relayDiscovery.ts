@@ -50,7 +50,8 @@ export function createRelayEnvironmentDiscoveryAtoms<R, E>(
   );
   const autoAddEnabledAtom = Atom.make(
     (get) =>
-      AsyncResult.getOrElse(get(autoAddAtom), () => DEFAULT_RELAY_AUTO_ADD_PREFERENCES).enabled,
+      AsyncResult.getOrElse(get(autoAddAtom), () => DEFAULT_RELAY_AUTO_ADD_PREFERENCES)
+        .enabledSinceEpochMs !== null,
   ).pipe(Atom.withLabel("relay-environment-auto-add-enabled"));
   const setAutoAddEnabled = createRuntimeCommand(runtime, {
     label: "relay-environment-auto-add:set-enabled",
@@ -64,7 +65,7 @@ export function createRelayEnvironmentDiscoveryAtoms<R, E>(
     concurrency: { mode: "singleFlight", key: () => "check" },
     execute: Effect.fn("RelayAutoAdd.checkForNewMachines")(function* (_input: void) {
       const autoAdd = yield* RelayAutoAdd;
-      if (!(yield* autoAdd.get).enabled) return;
+      if ((yield* autoAdd.get).enabledSinceEpochMs === null) return;
       const discovery = yield* RelayEnvironmentDiscovery.RelayEnvironmentDiscovery;
       yield* discovery.checkRegistrations;
     }),

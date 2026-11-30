@@ -14,12 +14,12 @@ export function RelayAutoAddSettings() {
   const enabled = useAtomValue(relayEnvironmentDiscovery.autoAddEnabledAtom);
   const setEnabled = useAtomCommand(relayEnvironmentDiscovery.setAutoAddEnabled);
   if (!hasCloudPublicConfig()) return null;
-  const label = gt("Add T3 Connect machines automatically");
+  const label = gt("Add new T3 Connect machines automatically");
   return (
     <View className="mt-5">
       <SettingsSection
         footer={gt(
-          "Add machines on your T3 Connect account to this device when they appear. Machines you remove stay removed.",
+          "When a new machine joins your T3 Connect account, add it to this device. Machines already on the account, and ones you remove, are left for you to add.",
         )}
       >
         <ListRowLayout

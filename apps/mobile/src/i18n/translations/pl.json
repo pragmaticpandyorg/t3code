@@ -5869,6 +5869,6 @@
   "ebf7cdb4da8f6c59": "Na tej maszynie nie ma dostępnego projektu.",
   "a0e0e2640219f1b0": "Wybierz projekt",
   "96cf6d6ffec68190": "Automatyczne dodawanie komputerów jest niedostępne w tym kliencie.",
-  "ff876d61b558cdfe": "Dodaje do tego urządzenia komputery z Twojego konta T3 Connect, gdy się pojawią. Usunięte komputery nie wracają.",
-  "855fa9c38c16b9bc": "Automatycznie dodawaj komputery z T3 Connect"
+  "c1209548c557c4ef": "Gdy nowy komputer dołączy do Twojego konta T3 Connect, zostanie dodany do tego urządzenia. Komputery, które już są na koncie, i te, które usuniesz, dodajesz sam.",
+  "e72c3226280c7333": "Automatycznie dodawaj nowe komputery z T3 Connect"
 }

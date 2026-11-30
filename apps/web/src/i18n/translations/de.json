@@ -13277,7 +13277,7 @@
   "ebf7cdb4da8f6c59": "Auf diesem Rechner ist kein Projekt verfügbar.",
   "38785e57e9d383b9": "Projekt hinzufügen und verschieben",
   "96cf6d6ffec68190": "Rechner automatisch hinzuzufügen ist auf diesem Client nicht verfügbar.",
-  "ff876d61b558cdfe": "Fügt Rechner aus deinem T3-Connect-Konto diesem Gerät hinzu, sobald sie erscheinen. Entfernte Rechner bleiben entfernt.",
-  "855fa9c38c16b9bc": "T3-Connect-Rechner automatisch hinzufügen",
+  "c1209548c557c4ef": "Wenn ein neuer Rechner deinem T3-Connect-Konto beitritt, wird er diesem Gerät hinzugefügt. Rechner, die schon im Konto sind oder die du entfernst, fügst du selbst hinzu.",
+  "e72c3226280c7333": "Neue T3-Connect-Rechner automatisch hinzufügen",
   "b3411eb5bf19ea73": "automatisch hinzufügen neue rechner computer geräte umgebungen synchronisieren t3 connect auto add sync"
 }

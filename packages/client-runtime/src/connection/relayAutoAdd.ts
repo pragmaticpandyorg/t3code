@@ -1,6 +1,7 @@
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
 import { EnvironmentId } from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -14,18 +15,22 @@ import { orchestrationProtocolCompatibilityError } from "./compatibility.ts";
 import { ConnectionBlockedError, type ConnectionAttemptError } from "./model.ts";
 
 export const RelayAutoAddPreferences = Schema.Struct({
-  enabled: Schema.Boolean,
+  /**
+   * When auto-add was turned on, or null while it is off. Only machines first linked to the
+   * account after this are new; the relay keeps a machine's link time when it reconnects.
+   */
+  enabledSinceEpochMs: Schema.NullOr(Schema.Number),
   /** Machines the user removed from this client, which auto-add leaves alone. */
   dismissedEnvironmentIds: Schema.Array(EnvironmentId),
 });
 export type RelayAutoAddPreferences = typeof RelayAutoAddPreferences.Type;
 
 export const DEFAULT_RELAY_AUTO_ADD_PREFERENCES: RelayAutoAddPreferences = {
-  enabled: false,
+  enabledSinceEpochMs: null,
   dismissedEnvironmentIds: [],
 };
 
-/** Whether this client adds every machine on the T3 Connect account without asking. */
+/** Whether this client adds machines that join the T3 Connect account without asking. */
 export class RelayAutoAdd extends Context.Reference<{
   readonly get: Effect.Effect<RelayAutoAddPreferences>;
   readonly changes: Stream.Stream<RelayAutoAddPreferences>;
@@ -72,8 +77,13 @@ export const makeRelayAutoAdd = Effect.fn("makeRelayAutoAdd")(function* (storage
   return RelayAutoAdd.of({
     get: SubscriptionRef.get(preferences),
     changes: SubscriptionRef.changes(preferences),
-    setEnabled: Effect.fn("RelayAutoAdd.setEnabled")(function (enabled) {
-      return update((current) => (current.enabled === enabled ? current : { ...current, enabled }));
+    setEnabled: Effect.fn("RelayAutoAdd.setEnabled")(function* (enabled) {
+      const now = yield* Clock.currentTimeMillis;
+      yield* update((current) =>
+        (current.enabledSinceEpochMs !== null) === enabled
+          ? current
+          : { ...current, enabledSinceEpochMs: enabled ? now : null },
+      );
     }),
     setDismissed: Effect.fn("RelayAutoAdd.setDismissed")(function (environmentId, dismissed) {
       return update((current) => {
@@ -91,11 +101,13 @@ export const makeRelayAutoAdd = Effect.fn("makeRelayAutoAdd")(function* (storage
 });
 
 /**
- * Machines on the account that this client should add now. Waits for each machine's health check
- * so an incompatible server is never saved, as the Add button does.
+ * Machines that joined the account since auto-add was turned on and that this client should add
+ * now. Waits for each machine's health check so an incompatible server is never saved, as the Add
+ * button does.
  */
 export function relayEnvironmentsToAutoAdd(input: {
   readonly discovery: RelayEnvironmentDiscoveryState;
+  readonly enabledSinceEpochMs: number;
   readonly savedEnvironmentIds: ReadonlySet<string>;
   readonly dismissedEnvironmentIds: ReadonlyArray<string>;
   readonly attemptedEnvironmentIds: ReadonlySet<string>;
@@ -105,6 +117,7 @@ export function relayEnvironmentsToAutoAdd(input: {
     ({ environment, availability, status }) => {
       const environmentId = environment.environmentId;
       if (
+        !(Date.parse(environment.linkedAt) >= input.enabledSinceEpochMs) ||
         availability === "checking" ||
         input.savedEnvironmentIds.has(environmentId) ||
         input.dismissedEnvironmentIds.includes(environmentId) ||

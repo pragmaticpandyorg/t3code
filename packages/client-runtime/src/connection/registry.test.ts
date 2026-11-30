@@ -1498,7 +1498,7 @@ describe("EnvironmentRegistry", () => {
       const harness = yield* makeHarness([]);
       const stored = yield* Ref.make<RelayAutoAddPreferences>({
         ...DEFAULT_RELAY_AUTO_ADD_PREFERENCES,
-        enabled: true,
+        enabledSinceEpochMs: 0,
       });
       const autoAdd = yield* makeRelayAutoAdd({
         read: Ref.get(stored),

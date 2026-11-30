@@ -94,7 +94,7 @@ export const watchRelayAutoAdd = Effect.fn("connection.watchRelayAutoAdd")(funct
     Stream.runForEach(() =>
       Effect.gen(function* () {
         const preferences = yield* autoAdd.get;
-        if (!preferences.enabled) {
+        if (preferences.enabledSinceEpochMs === null) {
           listingRequested = false;
           return;
         }
@@ -108,6 +108,7 @@ export const watchRelayAutoAdd = Effect.fn("connection.watchRelayAutoAdd")(funct
         const saved = yield* SubscriptionRef.get(registry.entries);
         const additions = relayEnvironmentsToAutoAdd({
           discovery: state,
+          enabledSinceEpochMs: preferences.enabledSinceEpochMs,
           savedEnvironmentIds: new Set(saved.keys()),
           dismissedEnvironmentIds: preferences.dismissedEnvironmentIds,
           attemptedEnvironmentIds: attempted,

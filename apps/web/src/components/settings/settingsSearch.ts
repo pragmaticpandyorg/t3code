@@ -1524,7 +1524,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "t3-connect-auto-add",
-    title: msg("Add T3 Connect machines automatically"),
+    title: msg("Add new T3 Connect machines automatically"),
     to: "/settings/connections",
     searchTerms: [msg("auto add new machines computers devices environments t3 connect sync")],
     cloudOnly: true,

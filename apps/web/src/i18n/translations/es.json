@@ -13272,7 +13272,7 @@
   "ebf7cdb4da8f6c59": "No hay ningún proyecto disponible en esta máquina.",
   "38785e57e9d383b9": "Añadir proyecto y mover",
   "96cf6d6ffec68190": "Añadir máquinas automáticamente no está disponible en este cliente.",
-  "ff876d61b558cdfe": "Añade a este dispositivo las máquinas de tu cuenta de T3 Connect cuando aparecen. Las máquinas que quites no vuelven.",
-  "855fa9c38c16b9bc": "Añadir máquinas de T3 Connect automáticamente",
+  "c1209548c557c4ef": "Cuando una máquina nueva se une a tu cuenta de T3 Connect, se añade a este dispositivo. Las que ya estaban en la cuenta y las que quites las añades tú.",
+  "e72c3226280c7333": "Añadir automáticamente nuevas máquinas de T3 Connect",
   "b3411eb5bf19ea73": "añadir automáticamente nuevas máquinas ordenadores dispositivos entornos sincronizar t3 connect auto add sync"
 }

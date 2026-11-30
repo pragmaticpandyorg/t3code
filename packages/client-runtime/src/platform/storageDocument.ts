@@ -30,7 +30,7 @@ export const ConnectionCatalogDocument = Schema.Struct({
   disabledEnvironmentIds: Schema.Array(EnvironmentId).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed([])),
   ),
-  autoAddRelayEnvironments: Schema.optionalKey(Schema.Boolean),
+  autoAddRelayEnvironmentsSinceEpochMs: Schema.optionalKey(Schema.Number),
   dismissedRelayEnvironmentIds: Schema.optionalKey(Schema.Array(EnvironmentId)),
 });
 export type ConnectionCatalogDocument = typeof ConnectionCatalogDocument.Type;
@@ -223,7 +223,7 @@ export function relayAutoAddFromCatalog(
   document: ConnectionCatalogDocument,
 ): RelayAutoAddPreferences {
   return {
-    enabled: document.autoAddRelayEnvironments ?? false,
+    enabledSinceEpochMs: document.autoAddRelayEnvironmentsSinceEpochMs ?? null,
     dismissedEnvironmentIds: document.dismissedRelayEnvironmentIds ?? [],
   };
 }
@@ -232,9 +232,12 @@ export function setRelayAutoAddInCatalog(
   document: ConnectionCatalogDocument,
   preferences: RelayAutoAddPreferences,
 ): ConnectionCatalogDocument {
+  const { autoAddRelayEnvironmentsSinceEpochMs: _previous, ...rest } = document;
   return {
-    ...document,
-    autoAddRelayEnvironments: preferences.enabled,
+    ...rest,
+    ...(preferences.enabledSinceEpochMs === null
+      ? {}
+      : { autoAddRelayEnvironmentsSinceEpochMs: preferences.enabledSinceEpochMs }),
     dismissedRelayEnvironmentIds: preferences.dismissedEnvironmentIds,
   };
 }

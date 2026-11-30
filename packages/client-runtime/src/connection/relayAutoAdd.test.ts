@@ -64,13 +64,20 @@ describe("relayEnvironmentsToAutoAdd", () => {
     { name: "a removed machine", entry: machine("online"), dismissed: true, adds: false },
     { name: "a machine already tried", entry: machine("online"), attempted: true, adds: false },
     { name: "an unfinished account list", entry: machine("online"), listed: false, adds: false },
-  ])("$name", ({ entry, saved, dismissed, attempted, listed, adds }) => {
+    {
+      name: "a machine linked before auto-add was turned on",
+      entry: machine("online"),
+      enabledSince: "2026-11-02T00:00:00Z",
+      adds: false,
+    },
+  ])("$name", ({ entry, saved, dismissed, attempted, listed, enabledSince, adds }) => {
     const additions = relayEnvironmentsToAutoAdd({
       discovery: {
         ...EMPTY_RELAY_ENVIRONMENT_DISCOVERY_STATE,
         listed: listed ?? true,
         environments: new Map([[ID, entry]]),
       },
+      enabledSinceEpochMs: Date.parse(enabledSince ?? "2026-10-01T00:00:00Z"),
       savedEnvironmentIds: new Set(saved ? [ID] : []),
       dismissedEnvironmentIds: dismissed ? [ID] : [],
       attemptedEnvironmentIds: new Set(attempted ? [ID] : []),
