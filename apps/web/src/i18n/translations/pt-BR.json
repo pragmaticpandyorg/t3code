@@ -13279,5 +13279,9 @@
   "96cf6d6ffec68190": "Adicionar máquinas automaticamente não está disponível neste cliente.",
   "c1209548c557c4ef": "Quando uma nova máquina entra na sua conta T3 Connect, ela é adicionada a este dispositivo. Máquinas que já estavam na conta e as que você remover ficam para você adicionar.",
   "e72c3226280c7333": "Adicionar novas máquinas do T3 Connect automaticamente",
-  "b3411eb5bf19ea73": "adicionar automaticamente novas máquinas computadores dispositivos ambientes sincronizar t3 connect auto add sync"
+  "b3411eb5bf19ea73": "adicionar automaticamente novas máquinas computadores dispositivos ambientes sincronizar t3 connect auto add sync",
+  "a485d3beda6d38a5": "{machine} adicionada automaticamente",
+  "fbe0d35715790ece": "Ela entrou na sua conta T3 Connect, então este dispositivo a adicionou. Remova-a se não a reconhecer.",
+  "a35d12d795922fa2": "Remover",
+  "18fb5e4976c32b56": "Não foi possível salvar as preferências de adição automática do T3 Connect: {cause}"
 }

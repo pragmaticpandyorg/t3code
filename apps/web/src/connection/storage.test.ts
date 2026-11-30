@@ -1,6 +1,7 @@
 import {
   ConnectionTransientError,
   PrimaryConnectionTarget,
+  makeRelayAutoAdd,
 } from "@t3tools/client-runtime/connection";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { ConnectionCatalogDocument, Persistence } from "@t3tools/client-runtime/platform";
@@ -283,5 +284,59 @@ describe("browser GitHub routing permissions", () => {
       );
       expect(yield* second.get(entry)).toBe("off");
     }),
+  );
+});
+
+describe("browser T3 Connect auto-add", () => {
+  it.effect("turning it off reaches other tabs, and their writes cannot turn it back on", () =>
+    Effect.gen(function* () {
+      const values = new Map<string, string>();
+      const localStorage: Storage = {
+        get length() {
+          return values.size;
+        },
+        key: (index) => [...values.keys()][index] ?? null,
+        getItem: (key) => values.get(key) ?? null,
+        setItem: (key, value) => {
+          values.set(key, value);
+        },
+        removeItem: (key) => {
+          values.delete(key);
+        },
+        clear: () => {
+          values.clear();
+        },
+      };
+      const firstBrowser = Object.assign(new EventTarget(), { localStorage });
+      const secondBrowser = Object.assign(new EventTarget(), { localStorage });
+      const existing = EnvironmentId.make("existing");
+      const removed = EnvironmentId.make("removed");
+      const first = yield* makeRelayAutoAdd(
+        ConnectionStorage.makeBrowserRelayAutoAddStorage(firstBrowser),
+      );
+      yield* first.setEnabled(true);
+      yield* first.completeBaseline([existing]);
+      const second = yield* makeRelayAutoAdd(
+        ConnectionStorage.makeBrowserRelayAutoAddStorage(secondBrowser),
+      );
+      expect((yield* second.get).enabled).toBe(true);
+
+      yield* first.setEnabled(false);
+      // Browsers fire storage events only in the other tabs.
+      secondBrowser.dispatchEvent(
+        Object.assign(new Event("storage"), { key: "t3code:relay-auto-add" }),
+      );
+      yield* second.changes.pipe(
+        Stream.filter((preferences) => !preferences.enabled),
+        Stream.runHead,
+      );
+
+      yield* second.setIgnored(removed, true);
+      expect(yield* first.get).toMatchObject({ enabled: false, baselinePending: false });
+      expect([...(yield* second.get).ignoredEnvironmentIds].toSorted()).toEqual([
+        existing,
+        removed,
+      ]);
+    }).pipe(Effect.scoped),
   );
 });

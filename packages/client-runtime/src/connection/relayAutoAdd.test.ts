@@ -1,13 +1,21 @@
 import { EnvironmentId, ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as PubSub from "effect/PubSub";
+import * as Ref from "effect/Ref";
+import * as Stream from "effect/Stream";
 
 import {
   EMPTY_RELAY_ENVIRONMENT_DISCOVERY_STATE,
   type RelayDiscoveredEnvironment,
   type RelayEnvironmentAvailability,
 } from "../relay/discovery.ts";
-import { relayEnvironmentsToAutoAdd } from "./relayAutoAdd.ts";
+import {
+  type RelayAutoAddFlags,
+  makeRelayAutoAdd,
+  relayEnvironmentsToAutoAdd,
+} from "./relayAutoAdd.ts";
 
 const ID = EnvironmentId.make("environment-new");
 
@@ -61,27 +69,67 @@ describe("relayEnvironmentsToAutoAdd", () => {
       adds: false,
     },
     { name: "a saved machine", entry: machine("online"), saved: true, adds: false },
-    { name: "a removed machine", entry: machine("online"), dismissed: true, adds: false },
-    { name: "a machine already tried", entry: machine("online"), attempted: true, adds: false },
-    { name: "an unfinished account list", entry: machine("online"), listed: false, adds: false },
     {
-      name: "a machine linked before auto-add was turned on",
+      name: "a machine already there, or removed",
       entry: machine("online"),
-      enabledSince: "2026-11-02T00:00:00Z",
+      ignored: true,
       adds: false,
     },
-  ])("$name", ({ entry, saved, dismissed, attempted, listed, enabledSince, adds }) => {
+    { name: "a machine already tried", entry: machine("online"), attempted: true, adds: false },
+    { name: "an unfinished account list", entry: machine("online"), listed: false, adds: false },
+  ])("$name", ({ entry, saved, ignored, attempted, listed, adds }) => {
     const additions = relayEnvironmentsToAutoAdd({
       discovery: {
         ...EMPTY_RELAY_ENVIRONMENT_DISCOVERY_STATE,
         listed: listed ?? true,
         environments: new Map([[ID, entry]]),
       },
-      enabledSinceEpochMs: Date.parse(enabledSince ?? "2026-10-01T00:00:00Z"),
       savedEnvironmentIds: new Set(saved ? [ID] : []),
-      dismissedEnvironmentIds: dismissed ? [ID] : [],
+      ignoredEnvironmentIds: ignored ? [ID] : [],
       attemptedEnvironmentIds: new Set(attempted ? [ID] : []),
     });
     expect(additions.map((environment) => environment.environmentId)).toEqual(adds ? [ID] : []);
   });
+});
+
+describe("makeRelayAutoAdd", () => {
+  it.effect("keeps every tab on the latest setting and never restores an old one", () =>
+    Effect.gen(function* () {
+      // Two tabs share one storage; a change signals the other tab, as storage events do.
+      const flags = yield* Ref.make<RelayAutoAddFlags>({ enabled: false, baselinePending: false });
+      const ignored = yield* Ref.make<ReadonlyArray<EnvironmentId>>([]);
+      const signals = yield* PubSub.unbounded<void>();
+      const tab = () =>
+        makeRelayAutoAdd({
+          read: Effect.all({ flags: Ref.get(flags), ids: Ref.get(ignored) }).pipe(
+            Effect.map(({ flags, ids }) => ({ ...flags, ignoredEnvironmentIds: ids })),
+          ),
+          setFlags: (next) =>
+            Ref.set(flags, next).pipe(Effect.andThen(PubSub.publish(signals, undefined))),
+          setIgnored: (ids, value) =>
+            Ref.update(ignored, (current) => [
+              ...current.filter((id) => !ids.includes(id)),
+              ...(value ? ids : []),
+            ]).pipe(Effect.andThen(PubSub.publish(signals, undefined))),
+          externalChanges: Stream.fromPubSub(signals),
+        });
+      const first = yield* tab();
+      const stale = yield* tab();
+
+      yield* first.setEnabled(true);
+      expect(yield* Ref.get(flags)).toEqual({ enabled: true, baselinePending: true });
+      yield* first.completeBaseline([ID]);
+      yield* first.setEnabled(false);
+      yield* stale.changes.pipe(
+        Stream.filter((preferences) => !preferences.enabled),
+        Stream.runHead,
+      );
+
+      // A write from the tab that saw the setting on keeps it off and keeps the other entries.
+      const other = EnvironmentId.make("environment-other");
+      yield* stale.setIgnored(other, true);
+      expect(yield* Ref.get(flags)).toEqual({ enabled: false, baselinePending: false });
+      expect(yield* Ref.get(ignored)).toEqual([ID, other]);
+    }).pipe(Effect.scoped),
+  );
 });

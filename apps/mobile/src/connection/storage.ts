@@ -2,7 +2,8 @@ import {
   putRemoteDpopTokenInCatalog,
   registerConnectionInCatalog,
   relayAutoAddFromCatalog,
-  setRelayAutoAddInCatalog,
+  setRelayAutoAddFlagsInCatalog,
+  setRelayAutoAddIgnoredInCatalog,
   removeConnectionFromCatalog,
   setConnectionEnabledInCatalog,
   setRoutesInCatalog,
@@ -55,8 +56,12 @@ export const layer = Layer.effectContext(
     });
     const relayAutoAdd = yield* makeRelayAutoAdd({
       read: catalog.read.pipe(Effect.map(relayAutoAddFromCatalog)),
-      write: (preferences) =>
-        catalog.update((document) => setRelayAutoAddInCatalog(document, preferences)),
+      setFlags: (flags) =>
+        catalog.update((document) => setRelayAutoAddFlagsInCatalog(document, flags)),
+      setIgnored: (environmentIds, ignored) =>
+        catalog.update((document) =>
+          setRelayAutoAddIgnoredInCatalog(document, environmentIds, ignored),
+        ),
     });
 
     const targetStore = Persistence.ConnectionTargetStore.of({

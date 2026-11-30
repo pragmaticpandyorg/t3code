@@ -5,6 +5,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 
 import { DEFAULT_RELAY_AUTO_ADD_PREFERENCES, RelayAutoAdd } from "../connection/relayAutoAdd.ts";
 import * as RelayEnvironmentDiscovery from "../relay/discovery.ts";
+import type { RelayClientEnvironmentRecord } from "@t3tools/contracts/relay";
 import { createRuntimeCommand } from "./runtime.ts";
 
 export function createRelayEnvironmentDiscoveryAtoms<R, E>(
@@ -50,8 +51,7 @@ export function createRelayEnvironmentDiscoveryAtoms<R, E>(
   );
   const autoAddEnabledAtom = Atom.make(
     (get) =>
-      AsyncResult.getOrElse(get(autoAddAtom), () => DEFAULT_RELAY_AUTO_ADD_PREFERENCES)
-        .enabledSinceEpochMs !== null,
+      AsyncResult.getOrElse(get(autoAddAtom), () => DEFAULT_RELAY_AUTO_ADD_PREFERENCES).enabled,
   ).pipe(Atom.withLabel("relay-environment-auto-add-enabled"));
   const setAutoAddEnabled = createRuntimeCommand(runtime, {
     label: "relay-environment-auto-add:set-enabled",
@@ -65,14 +65,30 @@ export function createRelayEnvironmentDiscoveryAtoms<R, E>(
     concurrency: { mode: "singleFlight", key: () => "check" },
     execute: Effect.fn("RelayAutoAdd.checkForNewMachines")(function* (_input: void) {
       const autoAdd = yield* RelayAutoAdd;
-      if ((yield* autoAdd.get).enabledSinceEpochMs === null) return;
+      if (!(yield* autoAdd.get).enabled) return;
       const discovery = yield* RelayEnvironmentDiscovery.RelayEnvironmentDiscovery;
       yield* discovery.checkRegistrations;
     }),
   });
 
+  // The latest machine this client added on its own, for a notice with a way to undo it.
+  const autoAddedAtom = runtime.atom(
+    Stream.unwrap(
+      RelayAutoAdd.pipe(
+        Effect.map((autoAdd) =>
+          Stream.map(
+            autoAdd.added,
+            (environment): RelayClientEnvironmentRecord | null => environment,
+          ),
+        ),
+      ),
+    ),
+    { initialValue: null },
+  );
+
   return {
     stateAtom,
+    autoAddedAtom,
     checkForNewMachines,
     autoAddEnabledAtom,
     setAutoAddEnabled,

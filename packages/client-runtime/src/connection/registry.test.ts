@@ -68,12 +68,7 @@ import * as RpcSession from "../rpc/session.ts";
 import * as EnvironmentSupervisor from "./supervisor.ts";
 import * as ConnectionWakeups from "./wakeups.ts";
 import { watchDiscoveredCompatibility, watchRelayAutoAdd } from "./layer.ts";
-import {
-  DEFAULT_RELAY_AUTO_ADD_PREFERENCES,
-  RelayAutoAdd,
-  makeRelayAutoAdd,
-  type RelayAutoAddPreferences,
-} from "./relayAutoAdd.ts";
+import { RelayAutoAdd, makeRelayAutoAdd } from "./relayAutoAdd.ts";
 import * as RelayEnvironmentDiscovery from "../relay/discovery.ts";
 import type { RelayEnvironmentStatusResponse } from "@t3tools/contracts/relay";
 import { runDesktopCommitWithReconnectObserver } from "../state/server.ts";
@@ -1493,23 +1488,29 @@ describe("EnvironmentRegistry", () => {
     }),
   );
 
-  it.effect("auto-adds account machines until the user removes one, but not after sign-out", () =>
+  it.effect("auto-adds only machines that join after it is on, and remembers removals", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness([]);
-      const stored = yield* Ref.make<RelayAutoAddPreferences>({
-        ...DEFAULT_RELAY_AUTO_ADD_PREFERENCES,
-        enabledSinceEpochMs: 0,
-      });
+      const flags = yield* Ref.make({ enabled: true, baselinePending: true });
+      const ignored = yield* Ref.make<ReadonlyArray<EnvironmentId>>([]);
       const autoAdd = yield* makeRelayAutoAdd({
-        read: Ref.get(stored),
-        write: (preferences) => Ref.set(stored, preferences),
+        read: Effect.all({ flags: Ref.get(flags), ignoredEnvironmentIds: Ref.get(ignored) }).pipe(
+          Effect.map(({ flags, ignoredEnvironmentIds }) => ({ ...flags, ignoredEnvironmentIds })),
+        ),
+        setFlags: (next) => Ref.set(flags, next),
+        setIgnored: (environmentIds, value) =>
+          Ref.update(ignored, (current) => [
+            ...current.filter((id) => !environmentIds.includes(id)),
+            ...(value ? environmentIds : []),
+          ]),
       });
+      const existingId = SECOND_RELAY_TARGET.environmentId;
       const relayId = RELAY_TARGET.environmentId;
       const discovery =
         yield* SubscriptionRef.make<RelayEnvironmentDiscovery.RelayEnvironmentDiscoveryState>({
           ...RelayEnvironmentDiscovery.EMPTY_RELAY_ENVIRONMENT_DISCOVERY_STATE,
           listed: true,
-          environments: new Map([[relayId, discoveredEnvironment(relayId)]]),
+          environments: new Map([[existingId, discoveredEnvironment(existingId)]]),
         });
       yield* Effect.gen(function* () {
         const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
@@ -1530,19 +1531,34 @@ describe("EnvironmentRegistry", () => {
           ),
           Effect.forkScoped,
         );
+        // The machine already on the account when auto-add was turned on is recorded, not added.
+        yield* autoAdd.changes.pipe(
+          Stream.filter((preferences) => !preferences.baselinePending),
+          Stream.runHead,
+        );
+        expect(yield* Ref.get(ignored)).toEqual([existingId]);
+
+        yield* SubscriptionRef.update(discovery, (current) => ({
+          ...current,
+          environments: new Map([
+            ...current.environments,
+            [relayId, discoveredEnvironment(relayId)],
+          ]),
+        }));
         yield* saved(true);
+        expect((yield* SubscriptionRef.get(registry.entries)).has(existingId)).toBe(false);
 
         // Signing out drops the route without counting as a removal.
         yield* registry.removeRelayEnvironments();
-        expect((yield* Ref.get(stored)).dismissedEnvironmentIds).toEqual([]);
+        expect(yield* Ref.get(ignored)).toEqual([existingId]);
 
         // The watcher retries a machine only after a restart, so register it again by hand.
         yield* registry.register(new RelayConnectionRegistration({ target: RELAY_TARGET }));
         yield* registry.remove(relayId);
-        expect((yield* Ref.get(stored)).dismissedEnvironmentIds).toEqual([relayId]);
+        expect(yield* Ref.get(ignored)).toEqual([existingId, relayId]);
 
         yield* registry.register(new RelayConnectionRegistration({ target: RELAY_TARGET }));
-        expect((yield* Ref.get(stored)).dismissedEnvironmentIds).toEqual([]);
+        expect(yield* Ref.get(ignored)).toEqual([existingId]);
       }).pipe(
         Effect.provide(harness.layer),
         Effect.provideService(RelayAutoAdd, autoAdd),

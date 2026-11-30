@@ -10,7 +10,7 @@ import {
 import { type ConnectionTarget, PersistedConnectionTarget } from "../connection/model.ts";
 import * as TokenStore from "../authorization/tokenStore.ts";
 import { StoredPullRequestRoutingPermission } from "../connection/pullRequestRoutingPermissions.ts";
-import type { RelayAutoAddPreferences } from "../connection/relayAutoAdd.ts";
+import { RelayAutoAddFlags, type RelayAutoAddPreferences } from "../connection/relayAutoAdd.ts";
 
 export const StoredConnectionCredential = Schema.Struct({
   connectionId: Schema.String,
@@ -30,8 +30,8 @@ export const ConnectionCatalogDocument = Schema.Struct({
   disabledEnvironmentIds: Schema.Array(EnvironmentId).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed([])),
   ),
-  autoAddRelayEnvironmentsSinceEpochMs: Schema.optionalKey(Schema.Number),
-  dismissedRelayEnvironmentIds: Schema.optionalKey(Schema.Array(EnvironmentId)),
+  relayAutoAdd: Schema.optionalKey(RelayAutoAddFlags),
+  relayAutoAddIgnoredEnvironmentIds: Schema.optionalKey(Schema.Array(EnvironmentId)),
 });
 export type ConnectionCatalogDocument = typeof ConnectionCatalogDocument.Type;
 
@@ -223,21 +223,28 @@ export function relayAutoAddFromCatalog(
   document: ConnectionCatalogDocument,
 ): RelayAutoAddPreferences {
   return {
-    enabledSinceEpochMs: document.autoAddRelayEnvironmentsSinceEpochMs ?? null,
-    dismissedEnvironmentIds: document.dismissedRelayEnvironmentIds ?? [],
+    enabled: document.relayAutoAdd?.enabled ?? false,
+    baselinePending: document.relayAutoAdd?.baselinePending ?? false,
+    ignoredEnvironmentIds: document.relayAutoAddIgnoredEnvironmentIds ?? [],
   };
 }
 
-export function setRelayAutoAddInCatalog(
+export function setRelayAutoAddFlagsInCatalog(
   document: ConnectionCatalogDocument,
-  preferences: RelayAutoAddPreferences,
+  flags: RelayAutoAddFlags,
 ): ConnectionCatalogDocument {
-  const { autoAddRelayEnvironmentsSinceEpochMs: _previous, ...rest } = document;
+  return { ...document, relayAutoAdd: flags };
+}
+
+export function setRelayAutoAddIgnoredInCatalog(
+  document: ConnectionCatalogDocument,
+  environmentIds: ReadonlyArray<EnvironmentId>,
+  ignored: boolean,
+): ConnectionCatalogDocument {
+  const current = document.relayAutoAddIgnoredEnvironmentIds ?? [];
+  const without = current.filter((id) => !environmentIds.includes(id));
   return {
-    ...rest,
-    ...(preferences.enabledSinceEpochMs === null
-      ? {}
-      : { autoAddRelayEnvironmentsSinceEpochMs: preferences.enabledSinceEpochMs }),
-    dismissedRelayEnvironmentIds: preferences.dismissedEnvironmentIds,
+    ...document,
+    relayAutoAddIgnoredEnvironmentIds: ignored ? [...without, ...environmentIds] : without,
   };
 }

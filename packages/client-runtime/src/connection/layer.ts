@@ -83,6 +83,15 @@ export const watchRelayAutoAdd = Effect.fn("connection.watchRelayAutoAdd")(funct
   // A failed add is not retried until the app restarts, so a broken machine cannot loop.
   const attempted = new Set<string>();
   let listingRequested = false;
+  let baselineRequested = false;
+  let baselineRelisting = false;
+  const recordBaseline = Effect.gen(function* () {
+    const state = yield* SubscriptionRef.get(discovery.state);
+    if (!state.listed || state.refreshing) return;
+    yield* autoAdd.completeBaseline(
+      [...state.environments.values()].map(({ environment }) => environment.environmentId),
+    );
+  });
   yield* Stream.mergeAll(
     [
       Stream.map(autoAdd.changes, () => undefined),
@@ -94,9 +103,33 @@ export const watchRelayAutoAdd = Effect.fn("connection.watchRelayAutoAdd")(funct
     Stream.runForEach(() =>
       Effect.gen(function* () {
         const preferences = yield* autoAdd.get;
-        if (preferences.enabledSinceEpochMs === null) {
+        if (!preferences.enabled) {
           listingRequested = false;
+          baselineRequested = false;
           return;
+        }
+        // Machines already on the account when auto-add is turned on are left alone. Relist first
+        // so the record is current, then take it from the listing that relist produces.
+        if (preferences.baselinePending) {
+          if (!baselineRequested) {
+            baselineRequested = true;
+            baselineRelisting = true;
+            listingRequested = true;
+            yield* discovery.refresh.pipe(
+              Effect.ensuring(Effect.sync(() => (baselineRelisting = false))),
+              Effect.andThen(recordBaseline),
+              Effect.catch((error) =>
+                Effect.logWarning("Could not record the T3 Connect machines already added.", {
+                  error,
+                }),
+              ),
+              Effect.forkIn(scope),
+            );
+            return;
+          }
+          // An older listing would miss machines that joined since, and auto-add would add them.
+          if (baselineRelisting) return;
+          return yield* recordBaseline;
         }
         const state = yield* SubscriptionRef.get(discovery.state);
         // Nothing may have listed the account yet, and discovery only relists on wakeups after that.
@@ -108,14 +141,13 @@ export const watchRelayAutoAdd = Effect.fn("connection.watchRelayAutoAdd")(funct
         const saved = yield* SubscriptionRef.get(registry.entries);
         const additions = relayEnvironmentsToAutoAdd({
           discovery: state,
-          enabledSinceEpochMs: preferences.enabledSinceEpochMs,
           savedEnvironmentIds: new Set(saved.keys()),
-          dismissedEnvironmentIds: preferences.dismissedEnvironmentIds,
+          ignoredEnvironmentIds: preferences.ignoredEnvironmentIds,
           attemptedEnvironmentIds: attempted,
         });
         for (const environment of additions) {
           attempted.add(environment.environmentId);
-          yield* registry
+          const registered = yield* registry
             .register(
               new RelayConnectionRegistration({
                 target: new RelayConnectionTarget({
@@ -125,20 +157,20 @@ export const watchRelayAutoAdd = Effect.fn("connection.watchRelayAutoAdd")(funct
               }),
             )
             .pipe(
-              Effect.tap(() =>
-                Effect.logInfo("Added a T3 Connect machine automatically.", {
-                  environmentId: environment.environmentId,
-                }),
-              ),
               Effect.catch((error) =>
                 Effect.logWarning("Could not add a T3 Connect machine automatically.", {
                   environmentId: environment.environmentId,
                   error,
-                }),
+                }).pipe(Effect.as(false)),
               ),
             );
+          if (registered) yield* autoAdd.reportAdded(environment);
         }
-      }),
+      }).pipe(
+        Effect.catch((error) =>
+          Effect.logWarning("Could not record the T3 Connect machines already added.", { error }),
+        ),
+      ),
     ),
   );
 });

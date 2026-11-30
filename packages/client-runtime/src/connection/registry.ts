@@ -583,7 +583,7 @@ export const make = Effect.gen(function* () {
 
   // Auto-add must not bring back a machine the user removed; adding it again undoes that.
   const setRelayDismissed = (environmentId: EnvironmentId, dismissed: boolean) =>
-    relayAutoAdd.setDismissed(environmentId, dismissed).pipe(
+    relayAutoAdd.setIgnored(environmentId, dismissed).pipe(
       Effect.catch((error) =>
         Effect.logWarning("Could not save the T3 Connect auto-add exclusion.", {
           environmentId,
