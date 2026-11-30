@@ -59,8 +59,20 @@ export function createRelayEnvironmentDiscoveryAtoms<R, E>(
       RelayAutoAdd.pipe(Effect.flatMap((autoAdd) => autoAdd.setEnabled(enabled))),
   });
 
+  const checkForNewMachines = createRuntimeCommand(runtime, {
+    label: "relay-environment-auto-add:check",
+    concurrency: { mode: "singleFlight", key: () => "check" },
+    execute: Effect.fn("RelayAutoAdd.checkForNewMachines")(function* (_input: void) {
+      const autoAdd = yield* RelayAutoAdd;
+      if (!(yield* autoAdd.get).enabled) return;
+      const discovery = yield* RelayEnvironmentDiscovery.RelayEnvironmentDiscovery;
+      yield* discovery.checkRegistrations;
+    }),
+  });
+
   return {
     stateAtom,
+    checkForNewMachines,
     autoAddEnabledAtom,
     setAutoAddEnabled,
     stateValueAtom,

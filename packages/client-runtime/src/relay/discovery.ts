@@ -48,6 +48,8 @@ export class RelayEnvironmentDiscovery extends Context.Service<
   {
     readonly state: SubscriptionRef.SubscriptionRef<RelayEnvironmentDiscoveryState>;
     readonly refresh: Effect.Effect<void>;
+    /** Relists the account and refreshes only when its machines changed, keeping unchanged rows. */
+    readonly checkRegistrations: Effect.Effect<void>;
   }
 >()("@t3tools/client-runtime/relay/discovery/RelayEnvironmentDiscovery") {}
 
@@ -402,7 +404,11 @@ export const make = Effect.fn("RelayEnvironmentDiscovery.make")(function* () {
     Effect.forkScoped,
   );
 
-  return RelayEnvironmentDiscovery.of({ state, refresh });
+  return RelayEnvironmentDiscovery.of({
+    state,
+    refresh,
+    checkRegistrations: requestRegistrationCheck,
+  });
 });
 
 export const layer = Layer.effect(RelayEnvironmentDiscovery, make());
