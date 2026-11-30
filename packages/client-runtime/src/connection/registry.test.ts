@@ -1466,13 +1466,19 @@ describe("EnvironmentRegistry", () => {
         expect(yield* Ref.get(ignored)).toEqual([existingId, relayId, workId]);
         expect((yield* SubscriptionRef.get(registry.entries)).has(workId)).toBe(false);
 
-        // A machine the user adds by hand and then removes is remembered too.
         const manualId = EnvironmentId.make("environment-manual");
-        yield* registry.register(
+        const addManually = registry.register(
           new RelayConnectionRegistration({
             target: new RelayConnectionTarget({ environmentId: manualId, label: "Manual" }),
           }),
         );
+        // Signing out removes T3 Connect machines without recording them as removed by the user.
+        yield* addManually;
+        yield* registry.removeRelayEnvironments();
+        expect(yield* Ref.get(ignored)).toEqual([existingId, relayId, workId]);
+
+        // A machine the user adds by hand and then removes is remembered.
+        yield* addManually;
         yield* registry.remove(manualId);
         expect(yield* Ref.get(ignored)).toEqual([existingId, relayId, workId, manualId]);
       }).pipe(

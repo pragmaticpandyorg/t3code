@@ -81,6 +81,7 @@ export const watchRelayAutoAdd = Effect.fn("connection.watchRelayAutoAdd")(funct
   const discovery = yield* RelayEnvironmentDiscovery.RelayEnvironmentDiscovery;
   const autoAdd = yield* RelayAutoAdd;
   // A failed add is released for the next app start but not retried before, so it cannot loop.
+  // An add cut short by the app closing stays claimed; a manual Add recovers it.
   const attempted = new Set<string>();
   let listingRequested = false;
   let baselineRelistedFor: string | null = null;
