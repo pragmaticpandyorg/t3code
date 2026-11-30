@@ -5867,5 +5867,8 @@
   "5aa50c97d1573919": "Nie udało się rozpocząć klonowania.",
   "38785e57e9d383b9": "Dodaj projekt i przenieś",
   "ebf7cdb4da8f6c59": "Na tej maszynie nie ma dostępnego projektu.",
-  "a0e0e2640219f1b0": "Wybierz projekt"
+  "a0e0e2640219f1b0": "Wybierz projekt",
+  "96cf6d6ffec68190": "Automatyczne dodawanie komputerów jest niedostępne w tym kliencie.",
+  "ff876d61b558cdfe": "Dodaje do tego urządzenia komputery z Twojego konta T3 Connect, gdy się pojawią. Usunięte komputery nie wracają.",
+  "855fa9c38c16b9bc": "Automatycznie dodawaj komputery z T3 Connect"
 }

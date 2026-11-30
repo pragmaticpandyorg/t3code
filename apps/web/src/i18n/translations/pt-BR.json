@@ -13275,5 +13275,9 @@
   "c9df28d0ed60a48e": "Não foi possível torná-la uma conversa normal",
   "028a5f6cf861a4da": "Tornar uma conversa normal",
   "ebf7cdb4da8f6c59": "Não há projetos disponíveis nesta máquina.",
-  "38785e57e9d383b9": "Adicionar projeto e mover"
+  "38785e57e9d383b9": "Adicionar projeto e mover",
+  "96cf6d6ffec68190": "Adicionar máquinas automaticamente não está disponível neste cliente.",
+  "ff876d61b558cdfe": "Adiciona a este dispositivo as máquinas da sua conta T3 Connect quando elas aparecem. Máquinas que você remover continuam removidas.",
+  "855fa9c38c16b9bc": "Adicionar máquinas do T3 Connect automaticamente",
+  "b3411eb5bf19ea73": "adicionar automaticamente novas máquinas computadores dispositivos ambientes sincronizar t3 connect auto add sync"
 }

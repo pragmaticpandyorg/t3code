@@ -8,6 +8,8 @@ import {
   decodeOrDiscardOrchestrationCache,
   putRemoteDpopTokenInCatalog,
   registerConnectionInCatalog,
+  relayAutoAddFromCatalog,
+  setRelayAutoAddInCatalog,
   removeCatalogValue,
   removeConnectionFromCatalog,
   setConnectionEnabledInCatalog,
@@ -27,8 +29,10 @@ import {
   CredentialStore,
   ProfileStore,
   PullRequestRoutingPermissions,
+  RelayAutoAdd,
   StoredPullRequestRoutingPermission,
   pullRequestRoutingConnectionKey,
+  makeRelayAutoAdd,
   pullRequestRoutingPermissionFor,
 } from "@t3tools/client-runtime/connection";
 import { EnvironmentQueryStore } from "@t3tools/client-runtime/state/query-persistence";
@@ -755,6 +759,11 @@ export const layer = Layer.effectContext(
     );
     const catalog = yield* makeCatalogStore(makeCatalogBackend(database));
     const pullRequestRoutingPermissions = makeBrowserPullRequestRoutingPermissions();
+    const relayAutoAdd = yield* makeRelayAutoAdd({
+      read: catalog.read.pipe(Effect.map(relayAutoAddFromCatalog)),
+      write: (preferences) =>
+        catalog.update((document) => setRelayAutoAddInCatalog(document, preferences)),
+    });
     // Remembers each thread row's encoding, so a save only encodes rows that changed.
     const encodeStoredShellSnapshot = makeStoredShellSnapshotEncoder({
       yieldToHost: yieldToBrowserTask,
@@ -1147,6 +1156,7 @@ export const layer = Layer.effectContext(
 
     return Context.make(Persistence.ConnectionTargetStore, targetStore).pipe(
       Context.add(PullRequestRoutingPermissions, pullRequestRoutingPermissions),
+      Context.add(RelayAutoAdd, relayAutoAdd),
       Context.add(Persistence.ConnectionRegistrationStore, registrationStore),
       Context.add(ProfileStore.ConnectionProfileStore, profileStore),
       Context.add(CredentialStore.ConnectionCredentialStore, credentialStore),

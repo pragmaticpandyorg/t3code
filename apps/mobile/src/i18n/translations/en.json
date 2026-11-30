@@ -5867,5 +5867,8 @@
   "5aa50c97d1573919": "Could not start the clone.",
   "38785e57e9d383b9": "Add project and move",
   "ebf7cdb4da8f6c59": "No project is available on this machine.",
-  "a0e0e2640219f1b0": "Choose a project"
+  "a0e0e2640219f1b0": "Choose a project",
+  "96cf6d6ffec68190": "Adding machines automatically is unavailable on this client.",
+  "ff876d61b558cdfe": "Add machines on your T3 Connect account to this device when they appear. Machines you remove stay removed.",
+  "855fa9c38c16b9bc": "Add T3 Connect machines automatically"
 }

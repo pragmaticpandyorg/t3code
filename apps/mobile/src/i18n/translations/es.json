@@ -5859,5 +5859,8 @@
   "5aa50c97d1573919": "No se pudo iniciar la clonación.",
   "38785e57e9d383b9": "Añadir proyecto y mover",
   "ebf7cdb4da8f6c59": "No hay ningún proyecto disponible en esta máquina.",
-  "a0e0e2640219f1b0": "Elige un proyecto"
+  "a0e0e2640219f1b0": "Elige un proyecto",
+  "96cf6d6ffec68190": "Añadir máquinas automáticamente no está disponible en este cliente.",
+  "ff876d61b558cdfe": "Añade a este dispositivo las máquinas de tu cuenta de T3 Connect cuando aparecen. Las máquinas que quites no vuelven.",
+  "855fa9c38c16b9bc": "Añadir máquinas de T3 Connect automáticamente"
 }

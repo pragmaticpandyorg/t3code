@@ -13275,5 +13275,9 @@
   "c9df28d0ed60a48e": "Impossible d’en faire un fil normal",
   "028a5f6cf861a4da": "En faire un fil normal",
   "ebf7cdb4da8f6c59": "Aucun projet n’est disponible sur cette machine.",
-  "38785e57e9d383b9": "Ajouter le projet et déplacer"
+  "38785e57e9d383b9": "Ajouter le projet et déplacer",
+  "96cf6d6ffec68190": "L’ajout automatique de machines n’est pas disponible sur ce client.",
+  "ff876d61b558cdfe": "Ajoute à cet appareil les machines de votre compte T3 Connect dès qu’elles apparaissent. Les machines retirées le restent.",
+  "855fa9c38c16b9bc": "Ajouter automatiquement les machines T3 Connect",
+  "b3411eb5bf19ea73": "ajouter automatiquement nouvelles machines ordinateurs appareils environnements synchroniser t3 connect auto add sync"
 }

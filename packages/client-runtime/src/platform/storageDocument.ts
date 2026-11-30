@@ -10,6 +10,7 @@ import {
 import { type ConnectionTarget, PersistedConnectionTarget } from "../connection/model.ts";
 import * as TokenStore from "../authorization/tokenStore.ts";
 import { StoredPullRequestRoutingPermission } from "../connection/pullRequestRoutingPermissions.ts";
+import type { RelayAutoAddPreferences } from "../connection/relayAutoAdd.ts";
 
 export const StoredConnectionCredential = Schema.Struct({
   connectionId: Schema.String,
@@ -29,6 +30,8 @@ export const ConnectionCatalogDocument = Schema.Struct({
   disabledEnvironmentIds: Schema.Array(EnvironmentId).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed([])),
   ),
+  autoAddRelayEnvironments: Schema.optionalKey(Schema.Boolean),
+  dismissedRelayEnvironmentIds: Schema.optionalKey(Schema.Array(EnvironmentId)),
 });
 export type ConnectionCatalogDocument = typeof ConnectionCatalogDocument.Type;
 
@@ -213,5 +216,25 @@ export function putRemoteDpopTokenInCatalog(
       (value) => value.environmentId,
       token,
     ),
+  };
+}
+
+export function relayAutoAddFromCatalog(
+  document: ConnectionCatalogDocument,
+): RelayAutoAddPreferences {
+  return {
+    enabled: document.autoAddRelayEnvironments ?? false,
+    dismissedEnvironmentIds: document.dismissedRelayEnvironmentIds ?? [],
+  };
+}
+
+export function setRelayAutoAddInCatalog(
+  document: ConnectionCatalogDocument,
+  preferences: RelayAutoAddPreferences,
+): ConnectionCatalogDocument {
+  return {
+    ...document,
+    autoAddRelayEnvironments: preferences.enabled,
+    dismissedRelayEnvironmentIds: preferences.dismissedEnvironmentIds,
   };
 }

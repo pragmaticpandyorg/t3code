@@ -13283,5 +13283,9 @@
   "c9df28d0ed60a48e": "Could not make it a normal thread",
   "028a5f6cf861a4da": "Make it a normal thread",
   "ebf7cdb4da8f6c59": "No project is available on this machine.",
-  "38785e57e9d383b9": "Add project and move"
+  "38785e57e9d383b9": "Add project and move",
+  "96cf6d6ffec68190": "Adding machines automatically is unavailable on this client.",
+  "ff876d61b558cdfe": "Add machines on your T3 Connect account to this device when they appear. Machines you remove stay removed.",
+  "855fa9c38c16b9bc": "Add T3 Connect machines automatically",
+  "b3411eb5bf19ea73": "auto add new machines computers devices environments t3 connect sync"
 }

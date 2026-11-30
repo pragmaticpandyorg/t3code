@@ -67,7 +67,13 @@ import {
 import * as RpcSession from "../rpc/session.ts";
 import * as EnvironmentSupervisor from "./supervisor.ts";
 import * as ConnectionWakeups from "./wakeups.ts";
-import { watchDiscoveredCompatibility } from "./layer.ts";
+import { watchDiscoveredCompatibility, watchRelayAutoAdd } from "./layer.ts";
+import {
+  DEFAULT_RELAY_AUTO_ADD_PREFERENCES,
+  RelayAutoAdd,
+  makeRelayAutoAdd,
+  type RelayAutoAddPreferences,
+} from "./relayAutoAdd.ts";
 import * as RelayEnvironmentDiscovery from "../relay/discovery.ts";
 import type { RelayEnvironmentStatusResponse } from "@t3tools/contracts/relay";
 import { runDesktopCommitWithReconnectObserver } from "../state/server.ts";
@@ -510,6 +516,41 @@ const makeHarness = Effect.fn("TestEnvironmentRegistry.makeHarness")(function* (
   };
 });
 
+function discoveredEnvironment(
+  environmentId: EnvironmentId,
+  orchestrationProtocolVersion = ORCHESTRATION_PROTOCOL_VERSION,
+): RelayEnvironmentDiscovery.RelayDiscoveredEnvironment {
+  const endpoint = {
+    httpBaseUrl: "https://relay.example.test",
+    wsBaseUrl: "wss://relay.example.test",
+    providerKind: "manual" as const,
+  };
+  return {
+    environment: {
+      environmentId,
+      label: "Preview server",
+      endpoint,
+      linkedAt: "2026-09-25T00:00:00Z",
+    },
+    availability: "online",
+    status: Option.some<RelayEnvironmentStatusResponse>({
+      environmentId,
+      endpoint,
+      status: "online",
+      checkedAt: "2026-09-25T00:00:00Z",
+      descriptor: {
+        environmentId,
+        label: "Preview server",
+        platform: { os: "darwin", arch: "arm64" },
+        serverVersion: "2.0.0",
+        orchestrationProtocolVersion,
+        capabilities: { repositoryIdentity: true },
+      },
+    }),
+    error: Option.none(),
+  };
+}
+
 function routesOf(targets: ReadonlyArray<ConnectionTarget>, environmentId: EnvironmentId) {
   return targets.filter((target) => target.environmentId === environmentId);
 }
@@ -859,37 +900,8 @@ describe("EnvironmentRegistry", () => {
   it.effect("discovery leaves direct connections that share an environment id alone", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness([TARGET, RELAY_TARGET]);
-      const discovered = (environmentId: EnvironmentId) => {
-        const endpoint = {
-          httpBaseUrl: "https://relay.example.test",
-          wsBaseUrl: "wss://relay.example.test",
-          providerKind: "manual" as const,
-        };
-        return {
-          environment: {
-            environmentId,
-            label: "Preview server",
-            endpoint,
-            linkedAt: "2026-09-25T00:00:00Z",
-          },
-          availability: "online" as const,
-          status: Option.some<RelayEnvironmentStatusResponse>({
-            environmentId,
-            endpoint,
-            status: "online",
-            checkedAt: "2026-09-25T00:00:00Z",
-            descriptor: {
-              environmentId,
-              label: "Preview server",
-              platform: { os: "darwin", arch: "arm64" },
-              serverVersion: "2.0.0",
-              orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION + 1,
-              capabilities: { repositoryIdentity: true },
-            },
-          }),
-          error: Option.none(),
-        };
-      };
+      const discovered = (environmentId: EnvironmentId) =>
+        discoveredEnvironment(environmentId, ORCHESTRATION_PROTOCOL_VERSION + 1);
       yield* Effect.gen(function* () {
         const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
         yield* registry.start;
@@ -1476,6 +1488,63 @@ describe("EnvironmentRegistry", () => {
           (yield* SubscriptionRef.get(registry.entries)).has(BEARER_TARGET.environmentId),
         ).toBe(true);
       }).pipe(Effect.provide(harness.layer), Effect.scoped);
+    }),
+  );
+
+  it.effect("auto-adds account machines until the user removes one, but not after sign-out", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness([]);
+      const stored = yield* Ref.make<RelayAutoAddPreferences>({
+        ...DEFAULT_RELAY_AUTO_ADD_PREFERENCES,
+        enabled: true,
+      });
+      const autoAdd = yield* makeRelayAutoAdd({
+        read: Ref.get(stored),
+        write: (preferences) => Ref.set(stored, preferences),
+      });
+      const relayId = RELAY_TARGET.environmentId;
+      const discovery =
+        yield* SubscriptionRef.make<RelayEnvironmentDiscovery.RelayEnvironmentDiscoveryState>({
+          ...RelayEnvironmentDiscovery.EMPTY_RELAY_ENVIRONMENT_DISCOVERY_STATE,
+          listed: true,
+          environments: new Map([[relayId, discoveredEnvironment(relayId)]]),
+        });
+      yield* Effect.gen(function* () {
+        const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+        const saved = (present: boolean) =>
+          SubscriptionRef.changes(registry.entries).pipe(
+            Stream.filter((entries) => entries.has(relayId) === present),
+            Stream.runHead,
+          );
+        yield* registry.start;
+        yield* watchRelayAutoAdd().pipe(
+          Effect.provideService(
+            RelayEnvironmentDiscovery.RelayEnvironmentDiscovery,
+            RelayEnvironmentDiscovery.RelayEnvironmentDiscovery.of({
+              state: discovery,
+              refresh: Effect.void,
+            }),
+          ),
+          Effect.forkScoped,
+        );
+        yield* saved(true);
+
+        // Signing out drops the route without counting as a removal.
+        yield* registry.removeRelayEnvironments();
+        expect((yield* Ref.get(stored)).dismissedEnvironmentIds).toEqual([]);
+
+        // The watcher retries a machine only after a restart, so register it again by hand.
+        yield* registry.register(new RelayConnectionRegistration({ target: RELAY_TARGET }));
+        yield* registry.remove(relayId);
+        expect((yield* Ref.get(stored)).dismissedEnvironmentIds).toEqual([relayId]);
+
+        yield* registry.register(new RelayConnectionRegistration({ target: RELAY_TARGET }));
+        expect((yield* Ref.get(stored)).dismissedEnvironmentIds).toEqual([]);
+      }).pipe(
+        Effect.provide(harness.layer),
+        Effect.provideService(RelayAutoAdd, autoAdd),
+        Effect.scoped,
+      );
     }),
   );
 
