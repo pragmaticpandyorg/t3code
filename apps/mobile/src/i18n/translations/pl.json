@@ -5870,5 +5870,9 @@
   "a0e0e2640219f1b0": "Wybierz projekt",
   "96cf6d6ffec68190": "Automatyczne dodawanie komputerów jest niedostępne w tym kliencie.",
   "2da72a2c58e5645c": "Gdy nowy komputer dołączy do Twojego konta T3 Connect, zostanie dodany do tego urządzenia.",
-  "e72c3226280c7333": "Automatycznie dodawaj nowe komputery z T3 Connect"
+  "e72c3226280c7333": "Automatycznie dodawaj nowe komputery z T3 Connect",
+  "a485d3beda6d38a5": "Automatycznie dodano {machine}",
+  "fbe0d35715790ece": "Dołączył do Twojego konta T3 Connect, więc to urządzenie go dodało. Usuń go, jeśli go nie rozpoznajesz.",
+  "a35d12d795922fa2": "Usuń",
+  "9d758fa8b6c5a23c": "Zachowaj"
 }

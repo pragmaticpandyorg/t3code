@@ -5862,5 +5862,9 @@
   "a0e0e2640219f1b0": "Choisir un projet",
   "96cf6d6ffec68190": "L’ajout automatique de machines n’est pas disponible sur ce client.",
   "2da72a2c58e5645c": "Quand une nouvelle machine rejoint votre compte T3 Connect, elle est ajoutée à cet appareil.",
-  "e72c3226280c7333": "Ajouter automatiquement les nouvelles machines T3 Connect"
+  "e72c3226280c7333": "Ajouter automatiquement les nouvelles machines T3 Connect",
+  "a485d3beda6d38a5": "{machine} ajoutée automatiquement",
+  "fbe0d35715790ece": "Elle a rejoint votre compte T3 Connect, donc cet appareil l’a ajoutée. Retirez-la si vous ne la reconnaissez pas.",
+  "a35d12d795922fa2": "Retirer",
+  "9d758fa8b6c5a23c": "Garder"
 }

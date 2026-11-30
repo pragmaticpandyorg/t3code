@@ -83,12 +83,21 @@ export const watchRelayAutoAdd = Effect.fn("connection.watchRelayAutoAdd")(funct
   // A failed add is not retried until the app restarts, so a broken machine cannot loop.
   const attempted = new Set<string>();
   let listingRequested = false;
-  let baselineRequested = false;
+  let baselineRelistedFor: string | null = null;
   let baselineRelisting = false;
   const recordBaseline = Effect.gen(function* () {
     const state = yield* SubscriptionRef.get(discovery.state);
-    if (!state.listed || state.refreshing) return;
+    // Only a listing that just succeeded counts; an older one would miss machines that joined since.
+    if (
+      !state.listed ||
+      state.refreshing ||
+      state.offline ||
+      Option.isSome(state.error) ||
+      state.accountId === null
+    )
+      return;
     yield* autoAdd.completeBaseline(
+      state.accountId,
       [...state.environments.values()].map(({ environment }) => environment.environmentId),
     );
   });
@@ -105,37 +114,33 @@ export const watchRelayAutoAdd = Effect.fn("connection.watchRelayAutoAdd")(funct
         const preferences = yield* autoAdd.get;
         if (!preferences.enabled) {
           listingRequested = false;
-          baselineRequested = false;
+          baselineRelistedFor = null;
           return;
-        }
-        // Machines already on the account when auto-add is turned on are left alone. Relist first
-        // so the record is current, then take it from the listing that relist produces.
-        if (preferences.baselinePending) {
-          if (!baselineRequested) {
-            baselineRequested = true;
-            baselineRelisting = true;
-            listingRequested = true;
-            yield* discovery.refresh.pipe(
-              Effect.ensuring(Effect.sync(() => (baselineRelisting = false))),
-              Effect.andThen(recordBaseline),
-              Effect.catch((error) =>
-                Effect.logWarning("Could not record the T3 Connect machines already added.", {
-                  error,
-                }),
-              ),
-              Effect.forkIn(scope),
-            );
-            return;
-          }
-          // An older listing would miss machines that joined since, and auto-add would add them.
-          if (baselineRelisting) return;
-          return yield* recordBaseline;
         }
         const state = yield* SubscriptionRef.get(discovery.state);
         // Nothing may have listed the account yet, and discovery only relists on wakeups after that.
         if (!state.listed && !state.refreshing && !listingRequested) {
           listingRequested = true;
           yield* discovery.refresh.pipe(Effect.forkIn(scope));
+          return;
+        }
+        if (!state.listed || state.accountId === null || baselineRelisting) return;
+        // Machines already on the account, when auto-add is turned on or another account signs
+        // in, are recorded rather than added. Relist first so the record is current.
+        if (preferences.baselineAccountId !== state.accountId) {
+          if (baselineRelistedFor === state.accountId) return yield* recordBaseline;
+          baselineRelistedFor = state.accountId;
+          baselineRelisting = true;
+          yield* discovery.refresh.pipe(
+            Effect.ensuring(Effect.sync(() => (baselineRelisting = false))),
+            Effect.andThen(recordBaseline),
+            Effect.catch((error) =>
+              Effect.logWarning("Could not record the T3 Connect machines already added.", {
+                error,
+              }),
+            ),
+            Effect.forkIn(scope),
+          );
           return;
         }
         const saved = yield* SubscriptionRef.get(registry.entries);
@@ -147,6 +152,7 @@ export const watchRelayAutoAdd = Effect.fn("connection.watchRelayAutoAdd")(funct
         });
         for (const environment of additions) {
           attempted.add(environment.environmentId);
+          if (!(yield* autoAdd.claim(environment.environmentId))) continue;
           const registered = yield* registry
             .register(
               new RelayConnectionRegistration({
@@ -168,7 +174,7 @@ export const watchRelayAutoAdd = Effect.fn("connection.watchRelayAutoAdd")(funct
         }
       }).pipe(
         Effect.catch((error) =>
-          Effect.logWarning("Could not record the T3 Connect machines already added.", { error }),
+          Effect.logWarning("Could not add T3 Connect machines automatically.", { error }),
         ),
       ),
     ),

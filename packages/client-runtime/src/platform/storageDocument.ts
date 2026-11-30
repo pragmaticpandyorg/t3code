@@ -10,7 +10,7 @@ import {
 import { type ConnectionTarget, PersistedConnectionTarget } from "../connection/model.ts";
 import * as TokenStore from "../authorization/tokenStore.ts";
 import { StoredPullRequestRoutingPermission } from "../connection/pullRequestRoutingPermissions.ts";
-import { RelayAutoAddFlags, type RelayAutoAddPreferences } from "../connection/relayAutoAdd.ts";
+import type { RelayAutoAddFlags, RelayAutoAddPreferences } from "../connection/relayAutoAdd.ts";
 
 export const StoredConnectionCredential = Schema.Struct({
   connectionId: Schema.String,
@@ -30,7 +30,8 @@ export const ConnectionCatalogDocument = Schema.Struct({
   disabledEnvironmentIds: Schema.Array(EnvironmentId).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed([])),
   ),
-  relayAutoAdd: Schema.optionalKey(RelayAutoAddFlags),
+  relayAutoAddEnabled: Schema.optionalKey(Schema.Boolean),
+  relayAutoAddBaselineAccountId: Schema.optionalKey(Schema.String),
   relayAutoAddIgnoredEnvironmentIds: Schema.optionalKey(Schema.Array(EnvironmentId)),
 });
 export type ConnectionCatalogDocument = typeof ConnectionCatalogDocument.Type;
@@ -223,8 +224,8 @@ export function relayAutoAddFromCatalog(
   document: ConnectionCatalogDocument,
 ): RelayAutoAddPreferences {
   return {
-    enabled: document.relayAutoAdd?.enabled ?? false,
-    baselinePending: document.relayAutoAdd?.baselinePending ?? false,
+    enabled: document.relayAutoAddEnabled ?? false,
+    baselineAccountId: document.relayAutoAddBaselineAccountId ?? null,
     ignoredEnvironmentIds: document.relayAutoAddIgnoredEnvironmentIds ?? [],
   };
 }
@@ -233,7 +234,14 @@ export function setRelayAutoAddFlagsInCatalog(
   document: ConnectionCatalogDocument,
   flags: RelayAutoAddFlags,
 ): ConnectionCatalogDocument {
-  return { ...document, relayAutoAdd: flags };
+  const { relayAutoAddBaselineAccountId: _previous, ...rest } = document;
+  return {
+    ...rest,
+    relayAutoAddEnabled: flags.enabled,
+    ...(flags.baselineAccountId === null
+      ? {}
+      : { relayAutoAddBaselineAccountId: flags.baselineAccountId }),
+  };
 }
 
 export function setRelayAutoAddIgnoredInCatalog(

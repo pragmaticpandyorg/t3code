@@ -581,13 +581,12 @@ export const make = Effect.gen(function* () {
     }
   });
 
-  // Auto-add must not bring back a machine the user removed; adding it again undoes that.
-  const setRelayDismissed = (environmentId: EnvironmentId, dismissed: boolean) =>
-    relayAutoAdd.setIgnored(environmentId, dismissed).pipe(
+  // Auto-add must not bring back a machine the user removed.
+  const rememberRelayRemoval = (environmentId: EnvironmentId) =>
+    relayAutoAdd.setIgnored(environmentId, true).pipe(
       Effect.catch((error) =>
         Effect.logWarning("Could not save the T3 Connect auto-add exclusion.", {
           environmentId,
-          dismissed,
           error,
         }),
       ),
@@ -644,9 +643,6 @@ export const make = Effect.gen(function* () {
           new Set(current).add(environmentId),
         );
         yield* installEntryLocked(entry);
-        if (registration._tag === "RelayConnectionRegistration") {
-          yield* setRelayDismissed(environmentId, false);
-        }
         return true;
       }),
     );
@@ -953,11 +949,15 @@ export const make = Effect.gen(function* () {
   });
 
   const remove = Effect.fn("EnvironmentRegistry.remove")(function* (environmentId: EnvironmentId) {
-    const hadRelayRoute = (yield* SubscriptionRef.get(entries)).get(environmentId);
-    yield* withLeaseLock(environmentId, removeLocked(environmentId));
-    if (hadRelayRoute !== undefined && hasRelayRoute(hadRelayRoute)) {
-      yield* setRelayDismissed(environmentId, true);
-    }
+    const hadRelayRoute = yield* withLeaseLock(
+      environmentId,
+      Effect.gen(function* () {
+        const entry = (yield* SubscriptionRef.get(entries)).get(environmentId);
+        yield* removeLocked(environmentId);
+        return entry !== undefined && hasRelayRoute(entry);
+      }),
+    );
+    if (hadRelayRoute) yield* rememberRelayRemoval(environmentId);
   });
 
   const disconnectSsh = (environmentId: EnvironmentId, profile: SshConnectionProfile) =>
@@ -1068,7 +1068,7 @@ export const make = Effect.gen(function* () {
     routeId: string,
   ) {
     yield* removeRouteUnremembered(environmentId, routeId);
-    if (routeId === RELAY_ROUTE_ID) yield* setRelayDismissed(environmentId, true);
+    if (routeId === RELAY_ROUTE_ID) yield* rememberRelayRemoval(environmentId);
   });
 
   const reorderRoutes = Effect.fn("EnvironmentRegistry.reorderRoutes")(function* (

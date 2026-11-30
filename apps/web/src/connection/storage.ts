@@ -740,7 +740,6 @@ export function makeBrowserPullRequestRoutingPermissions(
 
 const RELAY_AUTO_ADD_FLAGS_KEY = "t3code:relay-auto-add";
 const RELAY_AUTO_ADD_IGNORED_KEY_PREFIX = "t3code:relay-auto-add:ignored:";
-const RELAY_AUTO_ADD_CHANGED = "t3code:relay-auto-add-changed";
 const decodeRelayAutoAddFlags = Schema.decodeUnknownOption(
   Schema.fromJsonString(RelayAutoAddFlags),
 );
@@ -755,10 +754,7 @@ export function makeBrowserRelayAutoAddStorage(
 ): RelayAutoAddStorage {
   const write = (apply: (storage: Storage) => void) =>
     Effect.try({
-      try: () => {
-        apply(browser.localStorage);
-        browser.dispatchEvent(new Event(RELAY_AUTO_ADD_CHANGED));
-      },
+      try: () => apply(browser.localStorage),
       catch: (cause) => catalogError("save T3 Connect auto-add preferences in", cause),
     });
   return {
@@ -781,7 +777,7 @@ export function makeBrowserRelayAutoAddStorage(
         }
         return {
           enabled: flags.enabled,
-          baselinePending: flags.baselinePending,
+          baselineAccountId: flags.baselineAccountId,
           ignoredEnvironmentIds,
         };
       } catch {

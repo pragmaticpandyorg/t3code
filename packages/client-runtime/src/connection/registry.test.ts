@@ -1488,10 +1488,13 @@ describe("EnvironmentRegistry", () => {
     }),
   );
 
-  it.effect("auto-adds only machines that join after it is on, and remembers removals", () =>
+  it.effect("auto-adds only machines that join after it is on, per account, once each", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness([]);
-      const flags = yield* Ref.make({ enabled: true, baselinePending: true });
+      const flags = yield* Ref.make<{ enabled: boolean; baselineAccountId: string | null }>({
+        enabled: true,
+        baselineAccountId: null,
+      });
       const ignored = yield* Ref.make<ReadonlyArray<EnvironmentId>>([]);
       const autoAdd = yield* makeRelayAutoAdd({
         read: Effect.all({ flags: Ref.get(flags), ignoredEnvironmentIds: Ref.get(ignored) }).pipe(
@@ -1510,6 +1513,7 @@ describe("EnvironmentRegistry", () => {
         yield* SubscriptionRef.make<RelayEnvironmentDiscovery.RelayEnvironmentDiscoveryState>({
           ...RelayEnvironmentDiscovery.EMPTY_RELAY_ENVIRONMENT_DISCOVERY_STATE,
           listed: true,
+          accountId: "account-a",
           environments: new Map([[existingId, discoveredEnvironment(existingId)]]),
         });
       yield* Effect.gen(function* () {
@@ -1531,11 +1535,13 @@ describe("EnvironmentRegistry", () => {
           ),
           Effect.forkScoped,
         );
+        const baselineFor = (accountId: string) =>
+          autoAdd.changes.pipe(
+            Stream.filter((preferences) => preferences.baselineAccountId === accountId),
+            Stream.runHead,
+          );
         // The machine already on the account when auto-add was turned on is recorded, not added.
-        yield* autoAdd.changes.pipe(
-          Stream.filter((preferences) => !preferences.baselinePending),
-          Stream.runHead,
-        );
+        yield* baselineFor("account-a");
         expect(yield* Ref.get(ignored)).toEqual([existingId]);
 
         yield* SubscriptionRef.update(discovery, (current) => ({
@@ -1547,18 +1553,30 @@ describe("EnvironmentRegistry", () => {
         }));
         yield* saved(true);
         expect((yield* SubscriptionRef.get(registry.entries)).has(existingId)).toBe(false);
-
-        // Signing out drops the route without counting as a removal.
-        yield* registry.removeRelayEnvironments();
-        expect(yield* Ref.get(ignored)).toEqual([existingId]);
-
-        // The watcher retries a machine only after a restart, so register it again by hand.
-        yield* registry.register(new RelayConnectionRegistration({ target: RELAY_TARGET }));
-        yield* registry.remove(relayId);
+        // Handled once: removing it later does not let auto-add bring it back.
         expect(yield* Ref.get(ignored)).toEqual([existingId, relayId]);
 
-        yield* registry.register(new RelayConnectionRegistration({ target: RELAY_TARGET }));
-        expect(yield* Ref.get(ignored)).toEqual([existingId]);
+        // Another account's machines are recorded on sign-in rather than added.
+        const workId = EnvironmentId.make("environment-work");
+        yield* SubscriptionRef.set(discovery, {
+          ...RelayEnvironmentDiscovery.EMPTY_RELAY_ENVIRONMENT_DISCOVERY_STATE,
+          listed: true,
+          accountId: "account-b",
+          environments: new Map([[workId, discoveredEnvironment(workId)]]),
+        });
+        yield* baselineFor("account-b");
+        expect(yield* Ref.get(ignored)).toEqual([existingId, relayId, workId]);
+        expect((yield* SubscriptionRef.get(registry.entries)).has(workId)).toBe(false);
+
+        // A machine the user adds by hand and then removes is remembered too.
+        const manualId = EnvironmentId.make("environment-manual");
+        yield* registry.register(
+          new RelayConnectionRegistration({
+            target: new RelayConnectionTarget({ environmentId: manualId, label: "Manual" }),
+          }),
+        );
+        yield* registry.remove(manualId);
+        expect(yield* Ref.get(ignored)).toEqual([existingId, relayId, workId, manualId]);
       }).pipe(
         Effect.provide(harness.layer),
         Effect.provideService(RelayAutoAdd, autoAdd),

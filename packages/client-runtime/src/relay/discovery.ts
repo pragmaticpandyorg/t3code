@@ -38,6 +38,8 @@ export interface RelayEnvironmentDiscoveryState {
   readonly environments: ReadonlyMap<string, RelayDiscoveredEnvironment>;
   // Only a loaded account list distinguishes a missing registration from an unknown one.
   readonly listed: boolean;
+  /** The account the list belongs to, once listed. */
+  readonly accountId: string | null;
   readonly refreshing: boolean;
   readonly offline: boolean;
   readonly error: Option.Option<ConnectionAttemptError>;
@@ -56,6 +58,7 @@ export class RelayEnvironmentDiscovery extends Context.Service<
 export const EMPTY_RELAY_ENVIRONMENT_DISCOVERY_STATE: RelayEnvironmentDiscoveryState = {
   environments: new Map(),
   listed: false,
+  accountId: null,
   refreshing: false,
   offline: false,
   error: Option.none(),
@@ -236,6 +239,7 @@ export const make = Effect.fn("RelayEnvironmentDiscovery.make")(function* () {
       yield* SubscriptionRef.set(state, {
         environments: new Map(),
         listed: false,
+        accountId: null,
         refreshing: true,
         offline: false,
         error: Option.none(),
@@ -292,6 +296,7 @@ export const make = Effect.fn("RelayEnvironmentDiscovery.make")(function* () {
         ...current,
         environments: next,
         listed: true,
+        accountId: Option.getOrNull(accountId),
       }));
 
       yield* Effect.forEach(

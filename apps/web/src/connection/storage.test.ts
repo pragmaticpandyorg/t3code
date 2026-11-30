@@ -315,7 +315,7 @@ describe("browser T3 Connect auto-add", () => {
         ConnectionStorage.makeBrowserRelayAutoAddStorage(firstBrowser),
       );
       yield* first.setEnabled(true);
-      yield* first.completeBaseline([existing]);
+      yield* first.completeBaseline("account", [existing]);
       const second = yield* makeRelayAutoAdd(
         ConnectionStorage.makeBrowserRelayAutoAddStorage(secondBrowser),
       );
@@ -332,7 +332,7 @@ describe("browser T3 Connect auto-add", () => {
       );
 
       yield* second.setIgnored(removed, true);
-      expect(yield* first.get).toMatchObject({ enabled: false, baselinePending: false });
+      expect(yield* first.get).toMatchObject({ enabled: false, baselineAccountId: null });
       expect([...(yield* second.get).ignoredEnvironmentIds].toSorted()).toEqual([
         existing,
         removed,

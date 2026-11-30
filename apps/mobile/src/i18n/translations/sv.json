@@ -5868,5 +5868,9 @@
   "a0e0e2640219f1b0": "Välj ett projekt",
   "96cf6d6ffec68190": "Att lägga till datorer automatiskt är inte tillgängligt i den här klienten.",
   "2da72a2c58e5645c": "När en ny dator ansluter till ditt T3 Connect-konto läggs den till på den här enheten.",
-  "e72c3226280c7333": "Lägg till nya T3 Connect-datorer automatiskt"
+  "e72c3226280c7333": "Lägg till nya T3 Connect-datorer automatiskt",
+  "a485d3beda6d38a5": "{machine} lades till automatiskt",
+  "fbe0d35715790ece": "Den anslöt till ditt T3 Connect-konto, så den här enheten lade till den. Ta bort den om du inte känner igen den.",
+  "a35d12d795922fa2": "Ta bort",
+  "9d758fa8b6c5a23c": "Behåll"
 }

@@ -17,19 +17,23 @@ import { ConnectionBlockedError, type ConnectionAttemptError } from "./model.ts"
 
 export const RelayAutoAddFlags = Schema.Struct({
   enabled: Schema.Boolean,
-  /** Set when auto-add is turned on, until the machines already on the account are recorded. */
-  baselinePending: Schema.Boolean,
+  /**
+   * The account whose machines were recorded as already there. Turning auto-add on clears it, and
+   * signing in to another account no longer matches it, so that account's machines are recorded
+   * rather than added.
+   */
+  baselineAccountId: Schema.NullOr(Schema.String),
 });
 export type RelayAutoAddFlags = typeof RelayAutoAddFlags.Type;
 
 export interface RelayAutoAddPreferences extends RelayAutoAddFlags {
-  /** Machines auto-add leaves alone: on the account when it was turned on, or removed since. */
+  /** Machines auto-add has handled: already there, added once, or removed by the user. */
   readonly ignoredEnvironmentIds: ReadonlyArray<EnvironmentId>;
 }
 
 export const DEFAULT_RELAY_AUTO_ADD_PREFERENCES: RelayAutoAddPreferences = {
   enabled: false,
-  baselinePending: false,
+  baselineAccountId: null,
   ignoredEnvironmentIds: [],
 };
 
@@ -51,8 +55,14 @@ export class RelayAutoAdd extends Context.Reference<{
   readonly changes: Stream.Stream<RelayAutoAddPreferences>;
   readonly setEnabled: (enabled: boolean) => Effect.Effect<void, ConnectionAttemptError>;
   readonly completeBaseline: (
+    accountId: string,
     environmentIds: ReadonlyArray<EnvironmentId>,
   ) => Effect.Effect<void, ConnectionAttemptError>;
+  /**
+   * Marks a new machine handled and succeeds with whether this client did so first, so only one of
+   * several open tabs adds it and says so.
+   */
+  readonly claim: (environmentId: EnvironmentId) => Effect.Effect<boolean, ConnectionAttemptError>;
   readonly setIgnored: (
     environmentId: EnvironmentId,
     ignored: boolean,
@@ -74,6 +84,7 @@ export class RelayAutoAdd extends Context.Reference<{
         }),
       ),
     completeBaseline: () => Effect.void,
+    claim: () => Effect.succeed(false),
     setIgnored: () => Effect.void,
     added: Stream.empty,
     reportAdded: () => Effect.void,
@@ -116,19 +127,32 @@ export const makeRelayAutoAdd = Effect.fn("makeRelayAutoAdd")(function* (
       return locked(
         Effect.gen(function* () {
           if ((yield* storage.read).enabled === enabled) return;
-          yield* storage.setFlags({ enabled, baselinePending: enabled });
+          yield* storage.setFlags({ enabled, baselineAccountId: null });
         }),
       );
     }),
-    completeBaseline: Effect.fn("RelayAutoAdd.completeBaseline")(function (environmentIds) {
-      return locked(
+    completeBaseline: Effect.fn("RelayAutoAdd.completeBaseline")(
+      function (accountId, environmentIds) {
+        return locked(
+          Effect.gen(function* () {
+            const current = yield* storage.read;
+            if (!current.enabled || current.baselineAccountId === accountId) return;
+            yield* storage.setIgnored(environmentIds, true);
+            yield* storage.setFlags({ enabled: true, baselineAccountId: accountId });
+          }),
+        );
+      },
+    ),
+    claim: Effect.fn("RelayAutoAdd.claim")(function* (environmentId) {
+      let claimed = false;
+      yield* locked(
         Effect.gen(function* () {
-          const current = yield* storage.read;
-          if (!current.enabled || !current.baselinePending) return;
-          yield* storage.setIgnored(environmentIds, true);
-          yield* storage.setFlags({ enabled: true, baselinePending: false });
+          if ((yield* storage.read).ignoredEnvironmentIds.includes(environmentId)) return;
+          yield* storage.setIgnored([environmentId], true);
+          claimed = true;
         }),
       );
+      return claimed;
     }),
     setIgnored: Effect.fn("RelayAutoAdd.setIgnored")(function (environmentId, ignored) {
       return locked(storage.setIgnored([environmentId], ignored));

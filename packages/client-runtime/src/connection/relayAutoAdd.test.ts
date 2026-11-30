@@ -96,7 +96,7 @@ describe("makeRelayAutoAdd", () => {
   it.effect("keeps every tab on the latest setting and never restores an old one", () =>
     Effect.gen(function* () {
       // Two tabs share one storage; a change signals the other tab, as storage events do.
-      const flags = yield* Ref.make<RelayAutoAddFlags>({ enabled: false, baselinePending: false });
+      const flags = yield* Ref.make<RelayAutoAddFlags>({ enabled: false, baselineAccountId: null });
       const ignored = yield* Ref.make<ReadonlyArray<EnvironmentId>>([]);
       const signals = yield* PubSub.unbounded<void>();
       const tab = () =>
@@ -117,8 +117,11 @@ describe("makeRelayAutoAdd", () => {
       const stale = yield* tab();
 
       yield* first.setEnabled(true);
-      expect(yield* Ref.get(flags)).toEqual({ enabled: true, baselinePending: true });
-      yield* first.completeBaseline([ID]);
+      expect(yield* Ref.get(flags)).toEqual({ enabled: true, baselineAccountId: null });
+      yield* first.completeBaseline("account", [ID]);
+      // Only one tab claims a new machine, so it is added and announced once.
+      const joined = EnvironmentId.make("environment-joined");
+      expect([yield* first.claim(joined), yield* stale.claim(joined)]).toEqual([true, false]);
       yield* first.setEnabled(false);
       yield* stale.changes.pipe(
         Stream.filter((preferences) => !preferences.enabled),
@@ -128,8 +131,8 @@ describe("makeRelayAutoAdd", () => {
       // A write from the tab that saw the setting on keeps it off and keeps the other entries.
       const other = EnvironmentId.make("environment-other");
       yield* stale.setIgnored(other, true);
-      expect(yield* Ref.get(flags)).toEqual({ enabled: false, baselinePending: false });
-      expect(yield* Ref.get(ignored)).toEqual([ID, other]);
+      expect(yield* Ref.get(flags)).toEqual({ enabled: false, baselineAccountId: null });
+      expect(yield* Ref.get(ignored)).toEqual([ID, joined, other]);
     }).pipe(Effect.scoped),
   );
 });
