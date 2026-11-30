@@ -5700,5 +5700,8 @@
   "99451a5d2d40440f": "Retirada por {by}.",
   "3ee30a50b70fffab": "Retirada por {by}: {reason}",
   "201490988858b511": "retirada por {by}",
-  "46d614fa7b4bf1e5": "Ejecuciones de flujos de trabajo"
+  "46d614fa7b4bf1e5": "Ejecuciones de flujos de trabajo",
+  "96cf6d6ffec68190": "Añadir máquinas automáticamente no está disponible en este cliente.",
+  "2da72a2c58e5645c": "Cuando una máquina nueva se une a tu cuenta de T3 Connect, se añade a este dispositivo.",
+  "e72c3226280c7333": "Añadir automáticamente nuevas máquinas de T3 Connect"
 }

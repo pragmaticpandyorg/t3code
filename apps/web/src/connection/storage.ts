@@ -26,9 +26,14 @@ import {
   ConnectionBlockedError,
   CredentialStore,
   ProfileStore,
+  DEFAULT_RELAY_AUTO_ADD_PREFERENCES,
   PullRequestRoutingPermissions,
+  RelayAutoAdd,
+  RelayAutoAddFlags,
+  type RelayAutoAddStorage,
   StoredPullRequestRoutingPermission,
   pullRequestRoutingConnectionKey,
+  makeRelayAutoAdd,
   pullRequestRoutingPermissionFor,
 } from "@t3tools/client-runtime/connection";
 import { EnvironmentQueryStore } from "@t3tools/client-runtime/state/query-persistence";
@@ -108,6 +113,9 @@ const CATALOG_FAILURE = {
   save: msg("Could not save the local connection catalog: {cause}"),
   "save pull request routing permissions in": msg(
     "Could not save pull request routing permissions in the local connection catalog: {cause}",
+  ),
+  "save T3 Connect auto-add preferences in": msg(
+    "Could not save T3 Connect auto-add preferences: {cause}",
   ),
 };
 
@@ -726,6 +734,79 @@ export function makeBrowserPullRequestRoutingPermissions(
   });
 }
 
+const RELAY_AUTO_ADD_FLAGS_KEY = "t3code:relay-auto-add";
+const RELAY_AUTO_ADD_IGNORED_KEY_PREFIX = "t3code:relay-auto-add:ignored:";
+const decodeRelayAutoAddFlags = Schema.decodeUnknownOption(
+  Schema.fromJsonString(RelayAutoAddFlags),
+);
+const encodeRelayAutoAddFlags = Schema.encodeSync(Schema.fromJsonString(RelayAutoAddFlags));
+
+/**
+ * Like pull request routing grants, auto-add is trust every open tab must agree on: each ignored
+ * machine has its own key, and storage events keep stale tabs from acting on an old setting.
+ */
+export function makeBrowserRelayAutoAddStorage(
+  browser: Pick<Window, "localStorage"> & EventTarget = window,
+): RelayAutoAddStorage {
+  const write = (apply: (storage: Storage) => void) =>
+    Effect.try({
+      try: () => apply(browser.localStorage),
+      catch: (cause) => catalogError("save T3 Connect auto-add preferences in", cause),
+    });
+  return {
+    read: Effect.sync(() => {
+      try {
+        const storage = browser.localStorage;
+        const raw = storage.getItem(RELAY_AUTO_ADD_FLAGS_KEY);
+        const flags = Option.getOrElse(
+          raw === null ? Option.none() : decodeRelayAutoAddFlags(raw),
+          () => DEFAULT_RELAY_AUTO_ADD_PREFERENCES,
+        );
+        const ignoredEnvironmentIds: EnvironmentId[] = [];
+        for (let index = 0; index < storage.length; index++) {
+          const key = storage.key(index);
+          if (key?.startsWith(RELAY_AUTO_ADD_IGNORED_KEY_PREFIX)) {
+            ignoredEnvironmentIds.push(
+              EnvironmentId.make(key.slice(RELAY_AUTO_ADD_IGNORED_KEY_PREFIX.length)),
+            );
+          }
+        }
+        return {
+          enabled: flags.enabled,
+          baselineAccountId: flags.baselineAccountId,
+          ignoredEnvironmentIds,
+        };
+      } catch {
+        return DEFAULT_RELAY_AUTO_ADD_PREFERENCES;
+      }
+    }),
+    setFlags: (flags) =>
+      write((storage) => storage.setItem(RELAY_AUTO_ADD_FLAGS_KEY, encodeRelayAutoAddFlags(flags))),
+    setIgnored: (environmentIds, ignored) =>
+      write((storage) => {
+        for (const environmentId of environmentIds) {
+          const key = `${RELAY_AUTO_ADD_IGNORED_KEY_PREFIX}${environmentId}`;
+          if (ignored) storage.setItem(key, "1");
+          else storage.removeItem(key);
+        }
+      }),
+    externalChanges: Stream.callback<void>((queue) =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          const listener = (event: Event) => {
+            const key = event.type === "storage" ? (event as StorageEvent).key : null;
+            if (key !== null && !key.startsWith(RELAY_AUTO_ADD_FLAGS_KEY)) return;
+            Queue.offerUnsafe(queue, undefined);
+          };
+          browser.addEventListener("storage", listener);
+          return listener;
+        }),
+        (listener) => Effect.sync(() => browser.removeEventListener("storage", listener)),
+      ).pipe(Effect.asVoid),
+    ),
+  };
+}
+
 // MessageChannel yields without nested-timer clamping or background throttling.
 const yieldToBrowserTask = Effect.callback<void>((resume) => {
   const { port1, port2 } = new MessageChannel();
@@ -751,6 +832,7 @@ export const layer = Layer.effectContext(
     );
     const catalog = yield* makeCatalogStore(makeCatalogBackend(database));
     const pullRequestRoutingPermissions = makeBrowserPullRequestRoutingPermissions();
+    const relayAutoAdd = yield* makeRelayAutoAdd(makeBrowserRelayAutoAddStorage());
     // Remembers each thread row's encoding, so a save only encodes rows that changed.
     const encodeStoredShellSnapshot = makeStoredShellSnapshotEncoder({
       yieldToHost: yieldToBrowserTask,
@@ -1140,6 +1222,7 @@ export const layer = Layer.effectContext(
 
     return Context.make(Persistence.ConnectionTargetStore, targetStore).pipe(
       Context.add(PullRequestRoutingPermissions, pullRequestRoutingPermissions),
+      Context.add(RelayAutoAdd, relayAutoAdd),
       Context.add(Persistence.ConnectionRegistrationStore, registrationStore),
       Context.add(ProfileStore.ConnectionProfileStore, profileStore),
       Context.add(CredentialStore.ConnectionCredentialStore, credentialStore),

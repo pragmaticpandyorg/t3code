@@ -1487,6 +1487,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("add pair backend host code ssh config agent tunnel saved t3 connect")],
   },
   {
+    id: "t3-connect-auto-add",
+    title: msg("Add new T3 Connect machines automatically"),
+    to: "/settings/connections",
+    searchTerms: [msg("auto add new machines computers devices environments t3 connect sync")],
+    cloudOnly: true,
+  },
+  {
     id: "load-balancing",
     title: msg("Load balancing"),
     to: "/settings/connections",

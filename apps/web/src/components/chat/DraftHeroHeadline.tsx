@@ -44,6 +44,7 @@ import { InlineButton } from "../ui/button";
 import { DraftProjectName } from "./DraftProjectName";
 import { DraftHeroProjectHeading } from "./DraftHeroProjectHeading";
 import { TriageDraftHero } from "./TriageDraftHero";
+import { checkForNewRelayMachines } from "~/state/relay";
 
 const ADD_PROJECT_VALUE = "add-project";
 
@@ -200,6 +201,7 @@ export function DraftHeroHeadline({
         highlightedPickerValueRef.current = item?.value ?? null;
       }}
       onOpenChange={(open) => {
+        if (open) checkForNewRelayMachines();
         setPickerOpen(open);
         setPickerQuery("");
       }}
