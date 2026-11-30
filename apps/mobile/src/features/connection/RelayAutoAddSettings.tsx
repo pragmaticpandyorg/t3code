@@ -18,9 +18,7 @@ export function RelayAutoAddSettings() {
   return (
     <View className="mt-5">
       <SettingsSection
-        footer={gt(
-          "When a new machine joins your T3 Connect account, add it to this device. Machines already on the account, and ones you remove, are left for you to add.",
-        )}
+        footer={gt("When a new machine joins your T3 Connect account, add it to this device.")}
       >
         <ListRowLayout
           label={label}

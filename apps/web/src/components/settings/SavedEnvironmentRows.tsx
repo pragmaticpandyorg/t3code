@@ -997,9 +997,7 @@ export function RelayAutoAddRow() {
   return (
     <SettingsRow
       {...searchableSetting("t3-connect-auto-add")}
-      description={gt(
-        "When a new machine joins your T3 Connect account, add it to this device. Machines already on the account, and ones you remove, are left for you to add.",
-      )}
+      description={gt("When a new machine joins your T3 Connect account, add it to this device.")}
       control={
         <Switch
           checked={enabled}
